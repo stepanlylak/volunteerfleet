@@ -74,7 +74,7 @@ export function OrganizationsPage() {
 
   return (
     <Space direction="vertical" size="large" style={{ width: '100%' }}>
-      <Space align="center" style={{ justifyContent: 'space-between', width: '100%' }}>
+      <Space wrap align="center" style={{ justifyContent: 'space-between', width: '100%' }}>
         <Typography.Title level={2} style={{ margin: 0 }}>
           Організації
         </Typography.Title>
@@ -119,6 +119,7 @@ export function OrganizationsPage() {
         loading={isFetching}
         columns={columns}
         dataSource={data?.items ?? []}
+        scroll={{ x: 'max-content' }}
         pagination={{
           current: data?.page ?? page,
           pageSize: data?.pageSize ?? pageSize,
