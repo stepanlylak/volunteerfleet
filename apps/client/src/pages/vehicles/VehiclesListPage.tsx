@@ -6,7 +6,9 @@ import {
   Empty,
   Image,
   Input,
+  Pagination,
   Space,
+  Spin,
   Switch,
   Table,
   Tooltip,
@@ -15,7 +17,7 @@ import {
 import type { ColumnsType, TablePaginationConfig } from 'antd/es/table';
 import type { FilterValue, SorterResult } from 'antd/es/table/interface';
 import dayjs from 'dayjs';
-import { useNavigate } from 'react-router-dom';
+import { Link, useNavigate } from 'react-router-dom';
 import {
   VEHICLE_STATUS_CONFIG,
   VEHICLE_STATUSES,
@@ -29,6 +31,7 @@ import {
   solidColorStyle,
 } from '../../components/VehicleStatusTag';
 import { useVehicles } from '../../hooks/useVehicles';
+import { useIsMobile } from '../../hooks/useIsMobile';
 import { useAuth, useOrgRole } from '../../stores/auth.store';
 import { vehiclesApi } from '../../api/vehicles.api';
 
@@ -41,8 +44,49 @@ function isMonthGroup(row: TableRow): row is MonthGroupRow {
 
 const GROUP_COLS = 6; // total number of table columns
 
+function VehicleMobileCard({ vehicle }: { vehicle: VehicleResponse }) {
+  return (
+    <Link to={`/vehicles/${vehicle.id}`} className="vehicle-card-item">
+      {vehicle.mainGalleryCover ? (
+        <img
+          className="vehicle-card-item__cover"
+          src={vehiclesApi.getMainCoverUrl(
+            vehicle.id,
+            vehicle.mainGalleryCover.galleryId,
+            vehicle.mainGalleryCover.itemId,
+          )}
+          alt={`${vehicle.brand} ${vehicle.model}`}
+          loading="lazy"
+        />
+      ) : (
+        <div className="vehicle-card-item__cover vehicle-card-item__cover--empty">Немає фото</div>
+      )}
+      <div className="vehicle-card-item__body">
+        <div className="vehicle-card-item__title">
+          <Typography.Text strong ellipsis>
+            {vehicle.brand} {vehicle.model}
+          </Typography.Text>
+          <Space size={4}>
+            <VehicleStatusTag status={vehicle.status} style={{ marginInlineEnd: 0 }} />
+            {vehicle.alerts.length > 0 && <Badge count={vehicle.alerts.length} color="#faad14" />}
+          </Space>
+        </div>
+        <Typography.Text type="secondary" ellipsis>
+          {vehicle.identifier}
+          {vehicle.year ? ` · ${vehicle.year}` : ''}
+        </Typography.Text>
+        <Typography.Text type="secondary" ellipsis>
+          {dayjs(vehicle.startDate).format('DD.MM.YYYY')}
+          {vehicle.vin ? ` · VIN: ${vehicle.vin}` : ''}
+        </Typography.Text>
+      </div>
+    </Link>
+  );
+}
+
 export function VehiclesListPage() {
   const navigate = useNavigate();
+  const isMobile = useIsMobile();
   const [page, setPage] = useState(1);
   const [pageSize, setPageSize] = useState(20);
   const [search, setSearch] = useState('');
@@ -250,7 +294,7 @@ export function VehiclesListPage() {
           <Input.Search
             allowClear
             placeholder="Пошук за маркою, моделлю, VIN"
-            style={{ maxWidth: 360, width: '100%' }}
+            style={{ maxWidth: isMobile ? undefined : 360, width: '100%' }}
             onSearch={(value) => {
               setPage(1);
               setSearch(value.trim());
@@ -316,33 +360,70 @@ export function VehiclesListPage() {
           )}
         </div>
       </div>
-      <Table<TableRow>
-        rowKey={(row) => (isMonthGroup(row) ? `__month__${row.monthKey}` : row.id)}
-        loading={isFetching}
-        columns={columns}
-        dataSource={groupedRows}
-        pagination={
-          groupByMonth
-            ? false
-            : {
-                current: data?.page ?? page,
-                pageSize: data?.pageSize ?? pageSize,
-                total: data?.total ?? 0,
-                showSizeChanger: true,
-              }
-        }
-        onChange={handleTableChange}
-        onRow={(row) => {
-          if (isMonthGroup(row)) {
-            return { style: { backgroundColor: '#fafafa', cursor: 'default' } };
+      {isMobile ? (
+        <Spin spinning={isFetching}>
+          <div className="vehicle-cards">
+            {groupedRows.length === 0 && !isFetching ? (
+              <Empty description="Немає авто" />
+            ) : (
+              groupedRows.map((row) =>
+                isMonthGroup(row) ? (
+                  <Typography.Text
+                    key={`__month__${row.monthKey}`}
+                    strong
+                    className="vehicle-cards__group"
+                  >
+                    {row.label}
+                  </Typography.Text>
+                ) : (
+                  <VehicleMobileCard key={row.id} vehicle={row} />
+                ),
+              )
+            )}
+          </div>
+          {!groupByMonth && (data?.total ?? 0) > 0 && (
+            <Pagination
+              className="vehicle-cards__pagination"
+              simple
+              current={data?.page ?? page}
+              pageSize={data?.pageSize ?? pageSize}
+              total={data?.total ?? 0}
+              onChange={(nextPage, nextPageSize) => {
+                setPage(nextPage);
+                setPageSize(nextPageSize);
+              }}
+            />
+          )}
+        </Spin>
+      ) : (
+        <Table<TableRow>
+          rowKey={(row) => (isMonthGroup(row) ? `__month__${row.monthKey}` : row.id)}
+          loading={isFetching}
+          columns={columns}
+          dataSource={groupedRows}
+          pagination={
+            groupByMonth
+              ? false
+              : {
+                  current: data?.page ?? page,
+                  pageSize: data?.pageSize ?? pageSize,
+                  total: data?.total ?? 0,
+                  showSizeChanger: true,
+                }
           }
-          return {
-            onClick: () => navigate(`/vehicles/${(row as VehicleResponse).id}`),
-            style: { cursor: 'pointer' },
-          };
-        }}
-        rowClassName={(row) => (isMonthGroup(row) ? 'vehicle-month-group-row' : '')}
-      />
+          onChange={handleTableChange}
+          onRow={(row) => {
+            if (isMonthGroup(row)) {
+              return { style: { backgroundColor: '#fafafa', cursor: 'default' } };
+            }
+            return {
+              onClick: () => navigate(`/vehicles/${(row as VehicleResponse).id}`),
+              style: { cursor: 'pointer' },
+            };
+          }}
+          rowClassName={(row) => (isMonthGroup(row) ? 'vehicle-month-group-row' : '')}
+        />
+      )}
       {canMutate && <VehicleFormModal open={modalOpen} onClose={() => setModalOpen(false)} />}
     </Space>
   );
