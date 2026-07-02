@@ -422,6 +422,88 @@ body {
   }
 }
 
+// ---------- Organization members mobile cards ----------
+
+.member-cards {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.member-card {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 12px;
+  border: 1px solid $vf-border;
+  border-radius: 12px;
+  background: #fff;
+
+  &__info {
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+    min-width: 0;
+
+    .ant-typography {
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+  }
+
+  &__controls {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+  }
+}
+
+// ---------- Report page (mobile containment) ----------
+
+@media (max-width: 767.98px) {
+  .print-area .ant-table-content {
+    overflow-x: auto;
+  }
+}
+
+// ---------- Login page ----------
+
+.login-page {
+  min-height: 100vh;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 16px;
+  background: linear-gradient(135deg, #e6f0ff 0%, #f0f2f5 100%);
+}
+
+.login-card {
+  width: 100%;
+  max-width: 420px;
+  border-radius: 12px;
+  box-shadow: 0 4px 24px rgba(0, 0, 0, 0.1);
+
+  .ant-card-body {
+    padding: 40px 40px 32px;
+  }
+}
+
+.login-logo {
+  height: 111px;
+}
+
+@media (max-width: 575.98px) {
+  .login-card .ant-card-body {
+    padding: 28px 20px 24px;
+  }
+
+  .login-logo {
+    height: 84px;
+  }
+}
+
 // ---------- Donors mobile rows ----------
 
 .donor-rows {

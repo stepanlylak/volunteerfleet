@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react';
+import { useState } from 'react';
 import { DeleteOutlined, EditOutlined, UserAddOutlined } from '@ant-design/icons';
 import {
   Button,
@@ -11,6 +11,7 @@ import {
   Popconfirm,
   Row,
   Select,
+  Skeleton,
   Space,
   Table,
   Typography,
@@ -31,6 +32,7 @@ import {
   useUpdateMyOrganization,
   useUpdateMyOrganizationMemberRole,
 } from '../../hooks/useMyOrganization';
+import { useIsMobile } from '../../hooks/useIsMobile';
 import { useAuth, useOrgRole } from '../../stores/auth.store';
 import { Navigate } from 'react-router-dom';
 
@@ -41,6 +43,7 @@ type MemberWithUser = OrganizationMemberResponse & {
 export function MyOrganizationPage() {
   const user = useAuth((s) => s.user);
   const orgRole = useOrgRole();
+  const isMobile = useIsMobile();
   const isCoordinator = orgRole === 'coordinator';
 
   const [editOrgModalOpen, setEditOrgModalOpen] = useState(false);
@@ -96,65 +99,68 @@ export function MyOrganizationPage() {
     }
   };
 
-  const columns = useMemo<ColumnsType<MemberWithUser>>(
-    () => [
-      { title: 'Email', dataIndex: ['user', 'email'] },
-      { title: 'ПІБ', dataIndex: ['user', 'fullName'] },
-      {
-        title: 'Роль в організації',
-        dataIndex: 'role',
-        render: (value: OrgRole, record) => (
-          <Select
-            value={value}
-            onChange={async (newRole) => {
-              try {
-                await updateRole.mutateAsync({ userId: record.userId, data: { role: newRole } });
-                message.success('Роль оновлено');
-              } catch {
-                message.error('Не вдалося оновити роль');
-              }
-            }}
-            options={ORG_ROLES.map((r) => ({ value: r, label: r }))}
-            style={{ width: 140 }}
-          />
-        ),
-      },
-      {
-        title: 'Додано',
-        dataIndex: 'createdAt',
-        render: (value: string) => dayjs(value).format('DD.MM.YYYY HH:mm'),
-      },
-      {
-        title: 'Дії',
-        key: 'actions',
-        render: (_, record) => (
-          <Popconfirm
-            title="Видалити учасника?"
-            okText="Видалити"
-            cancelText="Скасувати"
-            onConfirm={async () => {
-              try {
-                await removeMember.mutateAsync(record.userId);
-                message.success('Учасника видалено');
-              } catch {
-                message.error('Не вдалося видалити учасника');
-              }
-            }}
+  const handleRoleChange = async (userId: string, newRole: OrgRole) => {
+    try {
+      await updateRole.mutateAsync({ userId, data: { role: newRole } });
+      message.success('Роль оновлено');
+    } catch {
+      message.error('Не вдалося оновити роль');
+    }
+  };
+
+  const handleRemoveMember = async (userId: string) => {
+    try {
+      await removeMember.mutateAsync(userId);
+      message.success('Учасника видалено');
+    } catch {
+      message.error('Не вдалося видалити учасника');
+    }
+  };
+
+  const members = (org?.members as MemberWithUser[]) ?? [];
+
+  const columns: ColumnsType<MemberWithUser> = [
+    { title: 'Email', dataIndex: ['user', 'email'] },
+    { title: 'ПІБ', dataIndex: ['user', 'fullName'] },
+    {
+      title: 'Роль в організації',
+      dataIndex: 'role',
+      render: (value: OrgRole, record) => (
+        <Select
+          value={value}
+          onChange={(newRole) => void handleRoleChange(record.userId, newRole)}
+          options={ORG_ROLES.map((r) => ({ value: r, label: r }))}
+          style={{ width: 140 }}
+        />
+      ),
+    },
+    {
+      title: 'Додано',
+      dataIndex: 'createdAt',
+      render: (value: string) => dayjs(value).format('DD.MM.YYYY HH:mm'),
+    },
+    {
+      title: 'Дії',
+      key: 'actions',
+      render: (_, record) => (
+        <Popconfirm
+          title="Видалити учасника?"
+          okText="Видалити"
+          cancelText="Скасувати"
+          onConfirm={() => void handleRemoveMember(record.userId)}
+        >
+          <Button
+            size="small"
+            danger
+            icon={<DeleteOutlined />}
+            disabled={record.userId === user?.id}
           >
-            <Button
-              size="small"
-              danger
-              icon={<DeleteOutlined />}
-              disabled={record.userId === user?.id}
-            >
-              Видалити
-            </Button>
-          </Popconfirm>
-        ),
-      },
-    ],
-    [removeMember, updateRole, user?.id],
-  );
+            Видалити
+          </Button>
+        </Popconfirm>
+      ),
+    },
+  ];
 
   return (
     <Space direction="vertical" size="large" style={{ width: '100%' }}>
@@ -200,13 +206,54 @@ export function MyOrganizationPage() {
               </Button>
             }
           >
-            <Table
-              rowKey="id"
-              loading={isFetchingOrg}
-              columns={columns}
-              dataSource={(org?.members as MemberWithUser[]) ?? []}
-              pagination={false}
-            />
+            {isMobile ? (
+              isFetchingOrg && members.length === 0 ? (
+                <Skeleton active />
+              ) : (
+                <div className="member-cards">
+                  {members.map((member) => (
+                    <div key={member.id} className="member-card">
+                      <div className="member-card__info">
+                        <Typography.Text strong>{member.user.fullName}</Typography.Text>
+                        <Typography.Text type="secondary">{member.user.email}</Typography.Text>
+                        <Typography.Text type="secondary" style={{ fontSize: 12 }}>
+                          Додано: {dayjs(member.createdAt).format('DD.MM.YYYY HH:mm')}
+                        </Typography.Text>
+                      </div>
+                      <div className="member-card__controls">
+                        <Select
+                          value={member.role}
+                          onChange={(newRole) => void handleRoleChange(member.userId, newRole)}
+                          options={ORG_ROLES.map((r) => ({ value: r, label: r }))}
+                          style={{ width: 140 }}
+                        />
+                        <Popconfirm
+                          title="Видалити учасника?"
+                          okText="Видалити"
+                          cancelText="Скасувати"
+                          onConfirm={() => void handleRemoveMember(member.userId)}
+                        >
+                          <Button
+                            danger
+                            icon={<DeleteOutlined />}
+                            disabled={member.userId === user?.id}
+                            aria-label="Видалити учасника"
+                          />
+                        </Popconfirm>
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              )
+            ) : (
+              <Table
+                rowKey="id"
+                loading={isFetchingOrg}
+                columns={columns}
+                dataSource={members}
+                pagination={false}
+              />
+            )}
           </Card>
         </Col>
       </Row>
