@@ -384,6 +384,94 @@ body {
   }
 }
 
+// ---------- Documents mobile cards ----------
+
+.doc-cards {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+
+  &__group {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+  }
+}
+
+.doc-card {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 12px;
+  border: 1px solid $vf-border;
+  border-radius: 12px;
+  background: #fff;
+  cursor: pointer;
+
+  &:active {
+    background: #f7f8fa;
+  }
+
+  &--child {
+    margin-left: 20px;
+    background: #fcfcfd;
+  }
+
+  &__head {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+  }
+
+  &__icon {
+    font-size: 22px;
+    color: #8c95a6;
+    flex-shrink: 0;
+  }
+
+  &__name {
+    flex: 1;
+    min-width: 0;
+    margin-bottom: 0 !important;
+    font-weight: 500;
+  }
+
+  &__chevron {
+    flex-shrink: 0;
+    font-size: 12px;
+    color: #8c95a6;
+    transition: transform 0.18s ease;
+
+    &--open {
+      transform: rotate(180deg);
+    }
+  }
+
+  &__meta {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 4px 10px;
+    font-size: 12px;
+    color: $vf-text-muted;
+  }
+
+  &__author {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  &__actions {
+    display: flex;
+    align-items: center;
+    justify-content: flex-end;
+    gap: 4px;
+    padding-top: 6px;
+    border-top: 1px solid $vf-border;
+  }
+}
+
 // ---------- Financial entries mobile cards ----------
 
 .fin-cards {
