@@ -1,4 +1,4 @@
-import { describe, it, expect, vi } from 'vitest';
+import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import '@testing-library/jest-dom';
 import { render, screen } from '@testing-library/react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
@@ -167,5 +167,56 @@ describe('VehiclesListPage cover column', () => {
     // Should have 2 cover images and 1 placeholder
     expect(screen.getAllByAltText(/Toyota Hilux|Nissan Navara/)).toHaveLength(2);
     expect(screen.getByText('Немає фото')).toBeInTheDocument();
+  });
+});
+
+describe('VehiclesListPage mobile layout', () => {
+  function setViewportWidth(width: number) {
+    Object.defineProperty(window, 'innerWidth', {
+      configurable: true,
+      writable: true,
+      value: width,
+    });
+  }
+
+  beforeEach(() => setViewportWidth(375));
+  afterEach(() => setViewportWidth(1024));
+
+  it('renders vehicles as cards linking to the vehicle page', () => {
+    mockUseVehicles.mockReturnValue({
+      data: {
+        items: [
+          createMockVehicle({
+            id: 'veh-1',
+            identifier: 'CARD-001',
+            mainGalleryCover: { galleryId: 'gallery-1', itemId: 'cover-1', mimeType: 'image/jpeg' },
+          }),
+          createMockVehicle({
+            id: 'veh-2',
+            identifier: 'CARD-002',
+            brand: 'Ford',
+            model: 'Ranger',
+            mainGalleryCover: null,
+          }),
+        ],
+        total: 2,
+        page: 1,
+        pageSize: 20,
+      },
+      isFetching: false,
+    } as ReturnType<typeof useVehicles>);
+
+    renderWithProviders(<VehiclesListPage />);
+
+    const cards = document.querySelectorAll('.vehicle-card-item');
+    expect(cards).toHaveLength(2);
+    expect(screen.getByRole('link', { name: /Toyota Hilux/ })).toHaveAttribute(
+      'href',
+      '/vehicles/veh-1',
+    );
+    expect(screen.getByText('CARD-002 · 2020')).toBeInTheDocument();
+    expect(screen.getByText('Немає фото')).toBeInTheDocument();
+    // No table on mobile
+    expect(document.querySelector('.ant-table')).not.toBeInTheDocument();
   });
 });
