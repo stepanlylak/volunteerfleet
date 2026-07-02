@@ -16,6 +16,7 @@ import {
 } from '@ant-design/icons';
 import type { DocumentResponse } from '@volunteerfleet/shared';
 import { useDocument } from '../hooks/useDocuments';
+import { useIsMobile } from '../hooks/useIsMobile';
 import { documentsApi } from '../api/documents.api';
 import { formatFileSize } from '../utils/format';
 
@@ -157,6 +158,7 @@ export function DocumentDetailsModal({
   initialIndex = 0,
   onClose,
 }: DocumentDetailsModalProps) {
+  const isMobile = useIsMobile();
   const [currentIndex, setCurrentIndex] = useState(initialIndex);
   const [isFullscreen, setIsFullscreen] = useState(false);
   const [lightboxOpen, setLightboxOpen] = useState(false);
@@ -180,14 +182,15 @@ export function DocumentDetailsModal({
   const doc = documents[currentIndex];
   const isLoading = documentsProp ? false : isLoadingFetched;
 
-  // Reset index and fullscreen state when modal opens or input changes
+  // Reset index and fullscreen state when modal opens or input changes;
+  // on mobile the preview starts fullscreen right away.
   useEffect(() => {
     if (open) {
       setCurrentIndex(initialIndex);
-      setIsFullscreen(false);
+      setIsFullscreen(isMobile);
       setLightboxOpen(false);
     }
-  }, [open, initialIndex, resolvedIds.length]);
+  }, [open, initialIndex, resolvedIds.length, isMobile]);
 
   const hasMultiple = documents.length > 1;
 
@@ -236,16 +239,16 @@ export function DocumentDetailsModal({
       }
       onCancel={onClose}
       footer={
-        <Space style={{ justifyContent: 'space-between', width: '100%' }}>
+        <Space wrap style={{ justifyContent: 'space-between', width: '100%' }}>
           <Space>
             {hasMultiple && (
-              <Button icon={<LeftOutlined />} onClick={handlePrev}>
-                Попередній
+              <Button icon={<LeftOutlined />} onClick={handlePrev} aria-label="Попередній">
+                {isMobile ? null : 'Попередній'}
               </Button>
             )}
             {hasMultiple && (
-              <Button icon={<RightOutlined />} onClick={handleNext}>
-                Наступний
+              <Button icon={<RightOutlined />} onClick={handleNext} aria-label="Наступний">
+                {isMobile ? null : 'Наступний'}
               </Button>
             )}
           </Space>
@@ -253,15 +256,16 @@ export function DocumentDetailsModal({
             <Button
               icon={isFullscreen ? <FullscreenExitOutlined /> : <FullscreenOutlined />}
               onClick={() => setIsFullscreen((prev) => !prev)}
+              aria-label={isFullscreen ? 'Вийти з повноекрану' : 'Повноекранний режим'}
             >
-              {isFullscreen ? 'Вийти з повноекрану' : 'Повноекранний режим'}
+              {isMobile ? null : isFullscreen ? 'Вийти з повноекрану' : 'Повноекранний режим'}
             </Button>
             {!hasMultiple && <Button onClick={onClose}>Закрити</Button>}
           </Space>
         </Space>
       }
-      width={isFullscreen ? 'calc(100vw - 48px)' : 720}
-      style={isFullscreen ? { top: 24 } : undefined}
+      width={isFullscreen ? (isMobile ? 'calc(100vw - 16px)' : 'calc(100vw - 48px)') : 720}
+      style={isFullscreen ? { top: isMobile ? 8 : 24, maxWidth: 'calc(100vw - 16px)' } : undefined}
       destroyOnHidden
     >
       {isLoading || !doc ? (

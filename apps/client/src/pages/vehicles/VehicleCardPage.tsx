@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import {
   DeleteOutlined,
   DownloadOutlined,
+  DownOutlined,
   EditOutlined,
   EyeInvisibleOutlined,
   EyeOutlined,
@@ -177,6 +178,202 @@ function renderDescription(value: string | null) {
   );
 }
 
+interface DocumentCardActionsProps {
+  canMutate: boolean;
+  onEditGroup: (groupId: string) => void;
+  onDeleteGroup: (groupId: string) => void;
+  onDeleteDocument: (documentId: string) => void;
+}
+
+function DocumentMobileCard({
+  row,
+  isChild,
+  canMutate,
+  onOpen,
+  onEditGroup,
+  onDeleteDocument,
+}: Pick<DocumentCardActionsProps, 'canMutate' | 'onEditGroup' | 'onDeleteDocument'> & {
+  row: DocLeafRow;
+  isChild?: boolean;
+  onOpen: () => void;
+}) {
+  const isImage = row.kind === 'upload' && row.mimeType?.startsWith('image/');
+  return (
+    <div
+      className={`doc-card${isChild ? ' doc-card--child' : ''}`}
+      role="button"
+      tabIndex={0}
+      onClick={onOpen}
+      onKeyDown={(e) => {
+        if (e.key === 'Enter' || e.key === ' ') onOpen();
+      }}
+    >
+      <div className="doc-card__head">
+        {isImage ? (
+          <Image
+            width={40}
+            height={40}
+            style={{ objectFit: 'cover', borderRadius: 6 }}
+            src={documentsApi.getDownloadUrl(row.id, row.updatedAt)}
+            preview={false}
+          />
+        ) : (
+          <FileTextOutlined className="doc-card__icon" />
+        )}
+        <Typography.Paragraph className="doc-card__name" ellipsis={{ rows: 2 }}>
+          {row.name}
+        </Typography.Paragraph>
+      </div>
+      <div className="doc-card__meta">
+        <Tag color={row.kind === 'upload' ? 'blue' : 'green'} style={{ marginInlineEnd: 0 }}>
+          {row.kind === 'upload' ? 'Файл' : 'Посилання'}
+        </Tag>
+        {row.sizeBytes ? <span>{(row.sizeBytes / 1024).toFixed(0)} KB</span> : null}
+        <span>{formatDate(row.createdAt)}</span>
+        <span className="doc-card__author">{row.createdBy.fullName}</span>
+      </div>
+      <div className="doc-card__actions" onClick={(e) => e.stopPropagation()}>
+        {row.kind === 'upload' ? (
+          <Button
+            type="text"
+            icon={<DownloadOutlined />}
+            href={documentsApi.getDownloadUrl(row.id, row.updatedAt)}
+            target="_blank"
+            rel="noopener noreferrer"
+            aria-label="Завантажити"
+          />
+        ) : (
+          <Button
+            type="text"
+            icon={<LinkOutlined />}
+            onClick={() => window.open(row.url ?? '#', '_blank')}
+            aria-label="Відкрити посилання"
+          />
+        )}
+        {canMutate && (
+          <>
+            {!row.isGroupChild && row.groupId && (
+              <Button
+                type="text"
+                icon={<EditOutlined />}
+                onClick={() => onEditGroup(row.groupId!)}
+                aria-label="Редагувати документ"
+              />
+            )}
+            <Popconfirm
+              title="Видалити документ?"
+              okText="Так"
+              cancelText="Ні"
+              onConfirm={() => void onDeleteDocument(row.id)}
+            >
+              <Button type="text" danger icon={<DeleteOutlined />} aria-label="Видалити" />
+            </Popconfirm>
+          </>
+        )}
+      </div>
+    </div>
+  );
+}
+
+function DocumentsMobileList({
+  rows,
+  loading,
+  canMutate,
+  onPreview,
+  onEditGroup,
+  onDeleteGroup,
+  onDeleteDocument,
+}: DocumentCardActionsProps & {
+  rows: DocTableRow[];
+  loading: boolean;
+  onPreview: (docs: DocumentResponse[], initialIndex: number) => void;
+}) {
+  const [expandedGroups, setExpandedGroups] = useState<string[]>([]);
+
+  if (loading && rows.length === 0) return <Skeleton active />;
+  if (rows.length === 0) return <Empty description="Документів ще немає" />;
+
+  const toggleGroup = (groupId: string) =>
+    setExpandedGroups((prev) =>
+      prev.includes(groupId) ? prev.filter((id) => id !== groupId) : [...prev, groupId],
+    );
+
+  return (
+    <div className="doc-cards">
+      {rows.map((row) => {
+        if (!row.isGroup) {
+          return (
+            <DocumentMobileCard
+              key={row.key}
+              row={row}
+              canMutate={canMutate}
+              onOpen={() => onPreview([row], 0)}
+              onEditGroup={onEditGroup}
+              onDeleteDocument={onDeleteDocument}
+            />
+          );
+        }
+        const expanded = expandedGroups.includes(row.groupId);
+        return (
+          <div key={row.key} className="doc-cards__group">
+            <div
+              className="doc-card doc-card--group"
+              role="button"
+              tabIndex={0}
+              aria-expanded={expanded}
+              onClick={() => toggleGroup(row.groupId)}
+              onKeyDown={(e) => {
+                if (e.key === 'Enter' || e.key === ' ') toggleGroup(row.groupId);
+              }}
+            >
+              <div className="doc-card__head">
+                <FileTextOutlined className="doc-card__icon" />
+                <Typography.Paragraph className="doc-card__name" ellipsis={{ rows: 2 }}>
+                  {row.name}
+                </Typography.Paragraph>
+                <Tag style={{ marginInlineEnd: 0 }}>{row.count} файл.</Tag>
+                <DownOutlined
+                  className={`doc-card__chevron${expanded ? ' doc-card__chevron--open' : ''}`}
+                />
+              </div>
+              {canMutate && (
+                <div className="doc-card__actions" onClick={(e) => e.stopPropagation()}>
+                  <Button
+                    type="text"
+                    icon={<EditOutlined />}
+                    onClick={() => onEditGroup(row.groupId)}
+                    aria-label="Редагувати документ"
+                  />
+                  <Popconfirm
+                    title="Видалити цей документ (групу файлів)?"
+                    okText="Так"
+                    cancelText="Ні"
+                    onConfirm={() => void onDeleteGroup(row.groupId)}
+                  >
+                    <Button type="text" danger icon={<DeleteOutlined />} aria-label="Видалити" />
+                  </Popconfirm>
+                </div>
+              )}
+            </div>
+            {expanded &&
+              row.children.map((child, index) => (
+                <DocumentMobileCard
+                  key={child.key}
+                  row={child}
+                  isChild
+                  canMutate={canMutate}
+                  onOpen={() => onPreview(row.children, index)}
+                  onEditGroup={onEditGroup}
+                  onDeleteDocument={onDeleteDocument}
+                />
+              ))}
+          </div>
+        );
+      })}
+    </div>
+  );
+}
+
 export function VehicleCardPage() {
   const { id } = useParams<{ id: string }>();
   const navigate = useNavigate();
@@ -346,6 +543,28 @@ export function VehicleCardPage() {
     } else {
       deleteDonation.mutate(row.id, invalidateEntries);
     }
+  };
+
+  const handleDeleteDocumentGroup = async (groupId: string) => {
+    try {
+      await documentGroupsApi.remove(groupId);
+      void queryClient.invalidateQueries({
+        queryKey: ['documents', 'vehicle', vehicle.id],
+      });
+      void message.success('Документ видалено');
+    } catch {
+      void message.error('Не вдалося видалити групу');
+    }
+  };
+
+  const handleDeleteDocument = async (documentId: string) => {
+    await deleteDocument.mutateAsync(documentId);
+    void message.success('Документ видалено');
+  };
+
+  const openDocumentsPreview = (docs: DocumentResponse[], initialIndex: number) => {
+    setPreviewInitialIndex(initialIndex);
+    setPreviewDocuments(docs);
   };
 
   const isLocalPurchase = (history?.items ?? []).some(
@@ -886,194 +1105,195 @@ export function VehicleCardPage() {
                     </Button>
                   )}
                 </Space>
-                <Table<DocTableRow>
-                  dataSource={documentTableRows}
-                  loading={docsLoading}
-                  rowKey="key"
-                  size="small"
-                  pagination={false}
-                  locale={{ emptyText: 'Документів ще немає' }}
-                  onRow={(record) => ({
-                    onClick: () => {
-                      if (record.isGroup) {
-                        setPreviewInitialIndex(0);
-                        setPreviewDocuments(record.children);
-                        return;
-                      }
-                      if (record.groupId) {
-                        const group = documentTableRows.find(
-                          (r): r is DocGroupRow =>
-                            r.isGroup === true && r.groupId === record.groupId,
-                        );
-                        if (group) {
-                          const index = group.children.findIndex((c) => c.id === record.id);
-                          setPreviewInitialIndex(Math.max(0, index));
-                          setPreviewDocuments(group.children);
+                {isMobile ? (
+                  <DocumentsMobileList
+                    rows={documentTableRows}
+                    loading={docsLoading}
+                    canMutate={canMutate}
+                    onPreview={openDocumentsPreview}
+                    onEditGroup={(groupId) => {
+                      setEditingGroupId(groupId);
+                      setGroupEditOpen(true);
+                    }}
+                    onDeleteGroup={(groupId) => void handleDeleteDocumentGroup(groupId)}
+                    onDeleteDocument={(documentId) => void handleDeleteDocument(documentId)}
+                  />
+                ) : (
+                  <Table<DocTableRow>
+                    dataSource={documentTableRows}
+                    loading={docsLoading}
+                    rowKey="key"
+                    size="small"
+                    pagination={false}
+                    locale={{ emptyText: 'Документів ще немає' }}
+                    onRow={(record) => ({
+                      onClick: () => {
+                        if (record.isGroup) {
+                          openDocumentsPreview(record.children, 0);
                           return;
                         }
-                      }
-                      setPreviewInitialIndex(0);
-                      setPreviewDocuments([record]);
-                    },
-                  })}
-                  columns={
-                    [
-                      {
-                        title: 'Назва',
-                        dataIndex: 'name',
-                        render: (name: string, r) => {
-                          if (r.isGroup) {
-                            return (
-                              <Space>
-                                <FileTextOutlined />
-                                <span style={{ fontWeight: 500 }}>{r.name}</span>
-                                <Tag>{r.count} файл.</Tag>
-                              </Space>
-                            );
-                          }
-                          return r.kind === 'upload' && r.mimeType?.startsWith('image/') ? (
-                            <Space>
-                              <Image
-                                width={32}
-                                height={32}
-                                style={{ objectFit: 'cover' }}
-                                src={documentsApi.getDownloadUrl(r.id, r.updatedAt)}
-                                preview={false}
-                              />
-                              <span>{name}</span>
-                            </Space>
-                          ) : (
-                            name
+                        if (record.groupId) {
+                          const group = documentTableRows.find(
+                            (r): r is DocGroupRow =>
+                              r.isGroup === true && r.groupId === record.groupId,
                           );
-                        },
-                      },
-                      {
-                        title: 'Тип',
-                        key: 'kind',
-                        width: 90,
-                        render: (_, r) =>
-                          r.isGroup ? (
-                            <Tag color="purple">Група</Tag>
-                          ) : (
-                            <Tag color={r.kind === 'upload' ? 'blue' : 'green'}>
-                              {r.kind === 'upload' ? 'Файл' : 'Посилання'}
-                            </Tag>
-                          ),
-                      },
-                      {
-                        title: 'Розмір',
-                        key: 'size',
-                        width: 100,
-                        render: (_, r) =>
-                          !r.isGroup && r.sizeBytes ? `${(r.sizeBytes / 1024).toFixed(0)} KB` : '—',
-                      },
-                      {
-                        title: 'Ким',
-                        dataIndex: ['createdBy', 'fullName'],
-                      },
-                      {
-                        title: 'Дата',
-                        dataIndex: 'createdAt',
-                        width: 110,
-                        render: (v: string) => formatDate(v),
-                      },
-                      {
-                        title: '',
-                        key: 'actions',
-                        width: canMutate ? 140 : 60,
-                        render: (_, r) => {
-                          if (r.isGroup) {
-                            if (!canMutate) return null;
-                            return (
-                              <Flex justify="flex-end" gap="small">
-                                <Button
-                                  size="small"
-                                  icon={<EditOutlined />}
-                                  onClick={(e) => {
-                                    e.stopPropagation();
-                                    setEditingGroupId(r.groupId);
-                                    setGroupEditOpen(true);
-                                  }}
-                                />
-                                <span onClick={(e) => e.stopPropagation()}>
-                                  <Popconfirm
-                                    title="Видалити цей документ (групу файлів)?"
-                                    okText="Так"
-                                    cancelText="Ні"
-                                    onConfirm={async () => {
-                                      try {
-                                        await documentGroupsApi.remove(r.groupId);
-                                        void queryClient.invalidateQueries({
-                                          queryKey: ['documents', 'vehicle', vehicle.id],
-                                        });
-                                        void message.success('Документ видалено');
-                                      } catch {
-                                        void message.error('Не вдалося видалити групу');
-                                      }
-                                    }}
-                                  >
-                                    <Button size="small" danger icon={<DeleteOutlined />} />
-                                  </Popconfirm>
-                                </span>
-                              </Flex>
-                            );
+                          if (group) {
+                            const index = group.children.findIndex((c) => c.id === record.id);
+                            openDocumentsPreview(group.children, Math.max(0, index));
+                            return;
                           }
-                          return (
-                            <Flex justify="flex-end" gap="small">
-                              {r.kind === 'upload' ? (
-                                <Button
-                                  size="small"
-                                  icon={<DownloadOutlined />}
-                                  href={documentsApi.getDownloadUrl(r.id, r.updatedAt)}
-                                  target="_blank"
-                                  rel="noopener noreferrer"
-                                  onClick={(e) => e.stopPropagation()}
+                        }
+                        openDocumentsPreview([record], 0);
+                      },
+                    })}
+                    columns={
+                      [
+                        {
+                          title: 'Назва',
+                          dataIndex: 'name',
+                          render: (name: string, r) => {
+                            if (r.isGroup) {
+                              return (
+                                <Space>
+                                  <FileTextOutlined />
+                                  <span style={{ fontWeight: 500 }}>{r.name}</span>
+                                  <Tag>{r.count} файл.</Tag>
+                                </Space>
+                              );
+                            }
+                            return r.kind === 'upload' && r.mimeType?.startsWith('image/') ? (
+                              <Space>
+                                <Image
+                                  width={32}
+                                  height={32}
+                                  style={{ objectFit: 'cover' }}
+                                  src={documentsApi.getDownloadUrl(r.id, r.updatedAt)}
+                                  preview={false}
                                 />
-                              ) : (
-                                <Button
-                                  size="small"
-                                  icon={<LinkOutlined />}
-                                  onClick={(e) => {
-                                    e.stopPropagation();
-                                    window.open(r.url ?? '#', '_blank');
-                                  }}
-                                />
-                              )}
-                              {canMutate && (
-                                <>
-                                  {!r.isGroupChild && r.groupId && (
-                                    <Button
-                                      size="small"
-                                      icon={<EditOutlined />}
-                                      onClick={(e) => {
-                                        e.stopPropagation();
-                                        setEditingGroupId(r.groupId ?? undefined);
-                                        setGroupEditOpen(true);
-                                      }}
-                                    />
-                                  )}
+                                <span>{name}</span>
+                              </Space>
+                            ) : (
+                              name
+                            );
+                          },
+                        },
+                        {
+                          title: 'Тип',
+                          key: 'kind',
+                          width: 90,
+                          render: (_, r) =>
+                            r.isGroup ? (
+                              <Tag color="purple">Група</Tag>
+                            ) : (
+                              <Tag color={r.kind === 'upload' ? 'blue' : 'green'}>
+                                {r.kind === 'upload' ? 'Файл' : 'Посилання'}
+                              </Tag>
+                            ),
+                        },
+                        {
+                          title: 'Розмір',
+                          key: 'size',
+                          width: 100,
+                          render: (_, r) =>
+                            !r.isGroup && r.sizeBytes
+                              ? `${(r.sizeBytes / 1024).toFixed(0)} KB`
+                              : '—',
+                        },
+                        {
+                          title: 'Ким',
+                          dataIndex: ['createdBy', 'fullName'],
+                        },
+                        {
+                          title: 'Дата',
+                          dataIndex: 'createdAt',
+                          width: 110,
+                          render: (v: string) => formatDate(v),
+                        },
+                        {
+                          title: '',
+                          key: 'actions',
+                          width: canMutate ? 140 : 60,
+                          render: (_, r) => {
+                            if (r.isGroup) {
+                              if (!canMutate) return null;
+                              return (
+                                <Flex justify="flex-end" gap="small">
+                                  <Button
+                                    size="small"
+                                    icon={<EditOutlined />}
+                                    onClick={(e) => {
+                                      e.stopPropagation();
+                                      setEditingGroupId(r.groupId);
+                                      setGroupEditOpen(true);
+                                    }}
+                                  />
                                   <span onClick={(e) => e.stopPropagation()}>
                                     <Popconfirm
-                                      title="Видалити документ?"
+                                      title="Видалити цей документ (групу файлів)?"
                                       okText="Так"
                                       cancelText="Ні"
-                                      onConfirm={async () => {
-                                        await deleteDocument.mutateAsync(r.id);
-                                        void message.success('Документ видалено');
-                                      }}
+                                      onConfirm={() => void handleDeleteDocumentGroup(r.groupId)}
                                     >
                                       <Button size="small" danger icon={<DeleteOutlined />} />
                                     </Popconfirm>
                                   </span>
-                                </>
-                              )}
-                            </Flex>
-                          );
+                                </Flex>
+                              );
+                            }
+                            return (
+                              <Flex justify="flex-end" gap="small">
+                                {r.kind === 'upload' ? (
+                                  <Button
+                                    size="small"
+                                    icon={<DownloadOutlined />}
+                                    href={documentsApi.getDownloadUrl(r.id, r.updatedAt)}
+                                    target="_blank"
+                                    rel="noopener noreferrer"
+                                    onClick={(e) => e.stopPropagation()}
+                                  />
+                                ) : (
+                                  <Button
+                                    size="small"
+                                    icon={<LinkOutlined />}
+                                    onClick={(e) => {
+                                      e.stopPropagation();
+                                      window.open(r.url ?? '#', '_blank');
+                                    }}
+                                  />
+                                )}
+                                {canMutate && (
+                                  <>
+                                    {!r.isGroupChild && r.groupId && (
+                                      <Button
+                                        size="small"
+                                        icon={<EditOutlined />}
+                                        onClick={(e) => {
+                                          e.stopPropagation();
+                                          setEditingGroupId(r.groupId ?? undefined);
+                                          setGroupEditOpen(true);
+                                        }}
+                                      />
+                                    )}
+                                    <span onClick={(e) => e.stopPropagation()}>
+                                      <Popconfirm
+                                        title="Видалити документ?"
+                                        okText="Так"
+                                        cancelText="Ні"
+                                        onConfirm={() => void handleDeleteDocument(r.id)}
+                                      >
+                                        <Button size="small" danger icon={<DeleteOutlined />} />
+                                      </Popconfirm>
+                                    </span>
+                                  </>
+                                )}
+                              </Flex>
+                            );
+                          },
                         },
-                      },
-                    ] as ColumnsType<DocTableRow>
-                  }
-                />
+                      ] as ColumnsType<DocTableRow>
+                    }
+                  />
+                )}
                 <DocumentDetailsModal
                   open={previewDocuments != null}
                   documents={previewDocuments}
