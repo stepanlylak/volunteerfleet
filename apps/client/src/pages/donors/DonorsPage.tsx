@@ -6,15 +6,29 @@ import {
   SearchOutlined,
   UserAddOutlined,
 } from '@ant-design/icons';
-import { Button, Empty, Input, Modal, Space, Table, Tooltip, Typography, message } from 'antd';
+import {
+  Button,
+  Empty,
+  Input,
+  Modal,
+  Pagination,
+  Space,
+  Spin,
+  Table,
+  Tooltip,
+  Typography,
+  message,
+} from 'antd';
 import type { ColumnsType, TablePaginationConfig } from 'antd/es/table';
 import type { DonorResponse } from '@volunteerfleet/shared';
 import { useDonorsList, useCreateDonor, useLinkDonor, useUnlinkDonor } from '../../hooks/useDonors';
 import { donorsApi } from '../../api/donors.api';
+import { useIsMobile } from '../../hooks/useIsMobile';
 import { useAuth } from '../../stores/auth.store';
 
 export function DonorsPage() {
   const user = useAuth((s) => s.user);
+  const isMobile = useIsMobile();
   const [page, setPage] = useState(1);
   const [pageSize, setPageSize] = useState(20);
   const [createModalOpen, setCreateModalOpen] = useState(false);
@@ -156,11 +170,19 @@ export function DonorsPage() {
 
   return (
     <Space direction="vertical" size="large" style={{ width: '100%' }}>
-      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+      <div
+        style={{
+          display: 'flex',
+          justifyContent: 'space-between',
+          alignItems: 'center',
+          flexWrap: 'wrap',
+          gap: 12,
+        }}
+      >
         <Typography.Title level={2} style={{ margin: 0 }}>
           Донори
         </Typography.Title>
-        <Space>
+        <Space wrap>
           <Button type="primary" icon={<PlusOutlined />} onClick={() => setCreateModalOpen(true)}>
             Додати донора
           </Button>
@@ -170,22 +192,67 @@ export function DonorsPage() {
         </Space>
       </div>
 
-      <Table
-        rowKey="id"
-        loading={isLoading}
-        dataSource={data?.items ?? []}
-        columns={columns}
-        scroll={{ x: 600 }}
-        onChange={handleTableChange}
-        pagination={{
-          current: page,
-          pageSize,
-          total: data?.total ?? 0,
-          showSizeChanger: true,
-          pageSizeOptions: ['10', '20', '50'],
-          showTotal: (total: number) => `Всього: ${total}`,
-        }}
-      />
+      {isMobile ? (
+        <Spin spinning={isLoading}>
+          {(data?.items ?? []).length === 0 && !isLoading ? (
+            <Empty description="Донорів ще немає" />
+          ) : (
+            <div className="donor-rows">
+              {(data?.items ?? []).map((donor) => (
+                <div key={donor.id} className="donor-rows__row">
+                  <div className="donor-rows__info">
+                    <Typography.Text strong>{donor.name}</Typography.Text>
+                    <Typography.Text
+                      code
+                      copyable={{ text: donor.id, tooltips: ['Копіювати', 'Скопійовано'] }}
+                      style={{ fontSize: 12 }}
+                    >
+                      {donor.id.slice(0, 8)}...
+                    </Typography.Text>
+                  </div>
+                  <Button
+                    type="text"
+                    icon={<EyeInvisibleOutlined />}
+                    onClick={() => void handleUnlinkDonor(donor.id)}
+                    loading={unlinkDonor.isPending}
+                    aria-label="Приховати зі списку"
+                  />
+                </div>
+              ))}
+            </div>
+          )}
+          {(data?.total ?? 0) > 0 && (
+            <Pagination
+              simple
+              style={{ display: 'flex', justifyContent: 'center', marginTop: 14 }}
+              current={page}
+              pageSize={pageSize}
+              total={data?.total ?? 0}
+              onChange={(nextPage, nextPageSize) => {
+                setPage(nextPage);
+                setPageSize(nextPageSize);
+              }}
+            />
+          )}
+        </Spin>
+      ) : (
+        <Table
+          rowKey="id"
+          loading={isLoading}
+          dataSource={data?.items ?? []}
+          columns={columns}
+          scroll={{ x: 600 }}
+          onChange={handleTableChange}
+          pagination={{
+            current: page,
+            pageSize,
+            total: data?.total ?? 0,
+            showSizeChanger: true,
+            pageSizeOptions: ['10', '20', '50'],
+            showTotal: (total: number) => `Всього: ${total}`,
+          }}
+        />
+      )}
 
       <Modal
         title="Додати донора"

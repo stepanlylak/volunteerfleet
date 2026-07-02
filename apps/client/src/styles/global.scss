@@ -422,6 +422,33 @@ body {
   }
 }
 
+// ---------- Donors mobile rows ----------
+
+.donor-rows {
+  display: flex;
+  flex-direction: column;
+
+  &__row {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    padding: 10px 0;
+    border-bottom: 1px solid $vf-border;
+
+    &:last-child {
+      border-bottom: none;
+    }
+  }
+
+  &__info {
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+    min-width: 0;
+  }
+}
+
 // ---------- Public pages ----------
 
 .public-content {
