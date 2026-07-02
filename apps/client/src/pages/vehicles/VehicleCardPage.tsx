@@ -7,6 +7,7 @@ import {
   EyeOutlined,
   FileTextOutlined,
   LinkOutlined,
+  MoreOutlined,
   PaperClipOutlined,
   PictureOutlined,
   PlusOutlined,
@@ -17,6 +18,7 @@ import {
   Button,
   Col,
   Divider,
+  Dropdown,
   Empty,
   Form,
   Image,
@@ -37,6 +39,7 @@ import {
   message,
   Flex,
 } from 'antd';
+import type { MenuProps } from 'antd';
 import type { ColumnsType } from 'antd/es/table';
 import { useQueryClient } from '@tanstack/react-query';
 import dayjs from 'dayjs';
@@ -80,6 +83,7 @@ import { useDeleteExpense } from '../../hooks/useExpenses';
 import { useDeleteDonation } from '../../hooks/useDonations';
 import { useFinancialEntries } from '../../hooks/useFinancialEntries';
 import { ALLOWED_TRANSITIONS } from '@volunteerfleet/shared';
+import { useIsMobile } from '../../hooks/useIsMobile';
 import { useAuth, useOrgRole } from '../../stores/auth.store';
 import { donationsApi } from '../../api/donations.api';
 import { documentsApi } from '../../api/documents.api';
@@ -175,6 +179,7 @@ function renderDescription(value: string | null) {
 export function VehicleCardPage() {
   const { id } = useParams<{ id: string }>();
   const navigate = useNavigate();
+  const isMobile = useIsMobile();
   const [form] = Form.useForm<PublicFormValues>();
   const orgRole = useOrgRole();
   const role = useAuth((state) => state.user?.userRole);
@@ -320,12 +325,83 @@ export function VehicleCardPage() {
   );
   const allowedNextStatuses = !vehicle.deletedAt ? (ALLOWED_TRANSITIONS[vehicle.status] ?? []) : [];
 
-  const headerActions = (
+  const handleVehicleDelete = async () => {
+    await deleteVehicle.mutateAsync(vehicle.id);
+    message.success('Авто видалено');
+    navigate('/vehicles');
+  };
+
+  const handleVehicleRestore = async () => {
+    await restoreVehicle.mutateAsync(vehicle.id);
+    message.success('Авто відновлено');
+  };
+
+  const openVehicleReport = () =>
+    window.open(`/reports/vehicle/${vehicle.id}`, '_blank', 'noopener');
+
+  const mobileActionItems: MenuProps['items'] = [
+    {
+      key: 'report',
+      icon: <FileTextOutlined />,
+      label: 'Звіт по авто',
+      onClick: openVehicleReport,
+    },
+    ...(canMutate
+      ? [
+          {
+            key: 'edit',
+            icon: <EditOutlined />,
+            label: 'Редагувати',
+            onClick: () => setEditOpen(true),
+          },
+        ]
+      : []),
+    ...(isAdmin && vehicle.deletedAt
+      ? [
+          {
+            key: 'restore',
+            icon: <RollbackOutlined />,
+            label: 'Restore',
+            onClick: () => void handleVehicleRestore(),
+          },
+        ]
+      : []),
+    ...(isAdmin && !vehicle.deletedAt
+      ? [
+          { type: 'divider' as const },
+          {
+            key: 'delete',
+            icon: <DeleteOutlined />,
+            label: 'Видалити',
+            danger: true,
+            onClick: () => {
+              Modal.confirm({
+                title: 'Видалити авто?',
+                okText: 'Видалити',
+                okButtonProps: { danger: true },
+                cancelText: 'Скасувати',
+                onOk: handleVehicleDelete,
+              });
+            },
+          },
+        ]
+      : []),
+  ];
+
+  const headerActions = isMobile ? (
+    <Space>
+      {canMutate && allowedNextStatuses.length > 0 && (
+        <Button type="primary" onClick={() => setTransitionOpen(true)}>
+          Змінити статус
+        </Button>
+      )}
+      <Dropdown menu={{ items: mobileActionItems }} trigger={['click']}>
+        <Button icon={<MoreOutlined />} aria-label="Дії з авто" />
+      </Dropdown>
+    </Space>
+  ) : (
     <Space wrap>
-      <Button
-        icon={<FileTextOutlined />}
-        onClick={() => window.open(`/reports/vehicle/${vehicle.id}`, '_blank', 'noopener')}
-      >
+      <Button icon={<FileTextOutlined />} onClick={openVehicleReport}>
         Звіт по авто
       </Button>
       {canMutate && allowedNextStatuses.length > 0 && (
@@ -343,11 +419,7 @@ export function VehicleCardPage() {
           title="Видалити авто?"
           okText="Видалити"
           cancelText="Скасувати"
-          onConfirm={async () => {
-            await deleteVehicle.mutateAsync(vehicle.id);
-            message.success('Авто видалено');
-            navigate('/vehicles');
-          }}
+          onConfirm={handleVehicleDelete}
         >
           <Button danger icon={<DeleteOutlined />}>
             Видалити
@@ -355,13 +427,7 @@ export function VehicleCardPage() {
         </Popconfirm>
       ) : null}
       {isAdmin && vehicle.deletedAt ? (
-        <Button
-          icon={<RollbackOutlined />}
-          onClick={async () => {
-            await restoreVehicle.mutateAsync(vehicle.id);
-            message.success('Авто відновлено');
-          }}
-        >
+        <Button icon={<RollbackOutlined />} onClick={() => void handleVehicleRestore()}>
           Restore
         </Button>
       ) : null}
@@ -374,12 +440,16 @@ export function VehicleCardPage() {
 
   return (
     <Space direction="vertical" size="large" style={{ width: '100%' }}>
-      <Space align="center" style={{ justifyContent: 'space-between', width: '100%' }}>
-        <Typography.Text type="secondary" style={{ fontSize: 14 }}>
+      <Flex align="center" justify="space-between" gap={8} wrap>
+        <Typography.Text
+          type="secondary"
+          ellipsis
+          style={{ fontSize: 14, flex: '1 1 auto', minWidth: 0 }}
+        >
           Авто / {vehicle.brand} {vehicle.model} ({vehicle.identifier})
         </Typography.Text>
         {headerActions}
-      </Space>
+      </Flex>
 
       <Row gutter={[24, 24]} align="top">
         <Col xs={24} lg={8}>
@@ -567,6 +637,7 @@ export function VehicleCardPage() {
       <Tabs
         activeKey={activeTab}
         onChange={setActiveTab}
+        size={isMobile ? 'small' : undefined}
         items={[
           {
             key: 'finances',
@@ -574,25 +645,28 @@ export function VehicleCardPage() {
             children: (
               <Space direction="vertical" size="middle" style={{ width: '100%' }}>
                 <Row gutter={[16, 16]}>
-                  <Col>
+                  <Col span={isMobile ? 8 : undefined}>
                     <Statistic
                       title="Витрати"
                       value={formatCurrency(financialSummary?.expensesUahMinor ?? 0, 'UAH')}
+                      valueStyle={isMobile ? { fontSize: 16 } : undefined}
                     />
                   </Col>
-                  <Col>
+                  <Col span={isMobile ? 8 : undefined}>
                     <Statistic
                       title="Донати"
                       value={formatCurrency(financialSummary?.donationsUahMinor ?? 0, 'UAH')}
+                      valueStyle={isMobile ? { fontSize: 16 } : undefined}
                     />
                   </Col>
-                  <Col>
+                  <Col span={isMobile ? 8 : undefined}>
                     <Statistic
                       title="Баланс"
                       value={formatCurrency(financialSummary?.balanceUahMinor ?? 0, 'UAH')}
                       valueStyle={{
                         color:
                           (financialSummary?.balanceUahMinor ?? 0) >= 0 ? '#389e0d' : '#cf1322',
+                        ...(isMobile ? { fontSize: 16 } : {}),
                       }}
                     />
                   </Col>
@@ -784,7 +858,7 @@ export function VehicleCardPage() {
             label: 'Документи',
             children: (
               <Space direction="vertical" size="middle" style={{ width: '100%' }}>
-                <Space style={{ justifyContent: 'space-between', width: '100%' }}>
+                <Space wrap style={{ justifyContent: 'space-between', width: '100%' }}>
                   <Space wrap>
                     <Typography.Text strong>Документи ({filteredDocuments.length})</Typography.Text>
                     {documentExpenseIdFilter ? (
