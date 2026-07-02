@@ -41,8 +41,43 @@ body {
     height: 100%;
   }
 
+  // Collapsed state tweaks
+  &.ant-layout-sider-collapsed {
+    .app-brand {
+      padding: 0;
+      justify-content: center;
+    }
+
+    .app-usercard {
+      justify-content: center;
+      padding: 8px;
+    }
+
+    .ant-menu-item-group-title {
+      height: 0;
+      padding: 0;
+      margin: 8px 18px;
+      overflow: hidden;
+      border-top: 1px solid rgba(#fff, 0.08);
+    }
+  }
+}
+
+// Mobile navigation drawer — same dark rail surface as the sider
+.app-drawer .ant-drawer-body {
+  display: flex;
+  flex-direction: column;
+  background:
+    radial-gradient(130% 55% at 0% 0%, rgba($vf-accent, 0.1), transparent 58%),
+    linear-gradient(180deg, $vf-ink-800 0%, $vf-ink-900 100%);
+}
+
+// Nav menu styles shared by the desktop sider and the mobile drawer
+.app-sider,
+.app-drawer {
   .ant-menu {
     border-inline-end: none !important;
+    background: transparent;
   }
 
   .ant-menu-item-group-title {
@@ -82,27 +117,6 @@ body {
     background: $vf-accent;
     border-radius: 0 4px 4px 0;
     box-shadow: 0 0 12px rgba($vf-accent, 0.6);
-  }
-
-  // Collapsed state tweaks
-  &.ant-layout-sider-collapsed {
-    .app-brand {
-      padding: 0;
-      justify-content: center;
-    }
-
-    .app-usercard {
-      justify-content: center;
-      padding: 8px;
-    }
-
-    .ant-menu-item-group-title {
-      height: 0;
-      padding: 0;
-      margin: 8px 18px;
-      overflow: hidden;
-      border-top: 1px solid rgba(#fff, 0.08);
-    }
   }
 }
 
@@ -313,6 +327,44 @@ body {
   to {
     opacity: 1;
     transform: none;
+  }
+}
+
+// ---------- Mobile shell (< md) ----------
+
+@media (max-width: 767.98px) {
+  .app-header {
+    padding-inline: 12px;
+    gap: 8px;
+
+    &-left {
+      flex: 1;
+      min-width: 0;
+      gap: 6px;
+    }
+
+    &-title {
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+  }
+
+  .app-org-btn.ant-btn {
+    max-width: 45vw;
+    padding: 0 10px;
+  }
+
+  .app-org-btn-label {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  .app-content {
+    margin: 10px;
+    padding: 14px;
+    border-radius: 12px;
   }
 }
 

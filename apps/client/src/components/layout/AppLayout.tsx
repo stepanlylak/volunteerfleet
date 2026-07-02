@@ -6,6 +6,7 @@ import {
   HeartOutlined,
   LogoutOutlined,
   MenuFoldOutlined,
+  MenuOutlined,
   MenuUnfoldOutlined,
   SettingOutlined,
   ShopOutlined,
@@ -13,12 +14,13 @@ import {
   TeamOutlined,
   WalletOutlined,
 } from '@ant-design/icons';
-import { Button, Dropdown, Layout, Menu, Tooltip, message } from 'antd';
+import { Button, Drawer, Dropdown, Layout, Menu, Tooltip, message } from 'antd';
 import type { MenuProps } from 'antd';
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { useLocation, useNavigate, Link, Outlet } from 'react-router-dom';
 import { useAuth, useMemberships } from '@/stores/auth.store.ts';
 import { authApi } from '@/api/auth.api.ts';
+import { useIsMobile } from '@/hooks/useIsMobile.ts';
 import { useQueryClient } from '@tanstack/react-query';
 
 const { Header, Sider, Content } = Layout;
@@ -70,7 +72,13 @@ export function AppLayout() {
   const navigate = useNavigate();
   const location = useLocation();
   const queryClient = useQueryClient();
+  const isMobile = useIsMobile();
   const [collapsed, setCollapsed] = useState(false);
+  const [drawerOpen, setDrawerOpen] = useState(false);
+
+  useEffect(() => {
+    setDrawerOpen(false);
+  }, [location.pathname]);
 
   const handleLogout = async () => {
     try {
@@ -184,56 +192,77 @@ export function AppLayout() {
       : (user?.orgRole && ORG_ROLE_LABELS[user.orgRole]) || 'Користувач';
   const pageTitle = PAGE_TITLES[selectedKey] ?? 'VolunteerFleet';
 
+  const renderNav = (showLabels: boolean) => (
+    <>
+      <Link to="/dashboard" className="app-brand">
+        <span className="app-brand-tile">
+          <PulseMark />
+        </span>
+        {showLabels && (
+          <span className="app-brand-text">
+            <span className="app-brand-name">VolunteerFleet</span>
+            <span className="app-brand-sub">облік транспорту ЗСУ</span>
+          </span>
+        )}
+      </Link>
+
+      <div className="app-nav">
+        <Menu mode="inline" theme="dark" selectedKeys={[selectedKey]} items={menuItems} />
+      </div>
+
+      <div className="app-usercard">
+        <span className="app-usercard-avatar">{getInitials(user?.fullName)}</span>
+        {showLabels && (
+          <>
+            <span className="app-usercard-meta">
+              <span className="app-usercard-name">{user?.fullName}</span>
+              <span className="app-usercard-role">{roleLabel}</span>
+            </span>
+            <Tooltip title="Вийти" placement="top">
+              <Button
+                className="app-usercard-logout"
+                type="text"
+                size="small"
+                icon={<LogoutOutlined />}
+                onClick={handleLogout}
+                aria-label="Вийти"
+              />
+            </Tooltip>
+          </>
+        )}
+      </div>
+    </>
+  );
+
   return (
     <Layout className="app-shell">
-      <Sider
-        className="app-sider"
-        width={252}
-        collapsedWidth={80}
-        breakpoint="xl"
-        collapsible
-        collapsed={collapsed}
-        onCollapse={setCollapsed}
-        trigger={null}
-        theme="dark"
-      >
-        <Link to="/dashboard" className="app-brand">
-          <span className="app-brand-tile">
-            <PulseMark />
-          </span>
-          {!collapsed && (
-            <span className="app-brand-text">
-              <span className="app-brand-name">VolunteerFleet</span>
-              <span className="app-brand-sub">облік транспорту ЗСУ</span>
-            </span>
-          )}
-        </Link>
-
-        <div className="app-nav">
-          <Menu mode="inline" theme="dark" selectedKeys={[selectedKey]} items={menuItems} />
-        </div>
-
-        <div className="app-usercard">
-          <span className="app-usercard-avatar">{getInitials(user?.fullName)}</span>
-          {!collapsed && (
-            <>
-              <span className="app-usercard-meta">
-                <span className="app-usercard-name">{user?.fullName}</span>
-                <span className="app-usercard-role">{roleLabel}</span>
-              </span>
-              <Tooltip title="Вийти" placement="top">
-                <Button
-                  className="app-usercard-logout"
-                  type="text"
-                  size="small"
-                  icon={<LogoutOutlined />}
-                  onClick={handleLogout}
-                />
-              </Tooltip>
-            </>
-          )}
-        </div>
-      </Sider>
+      {isMobile ? (
+        <Drawer
+          className="app-drawer"
+          placement="left"
+          width={272}
+          open={drawerOpen}
+          onClose={() => setDrawerOpen(false)}
+          closable={false}
+          styles={{ body: { padding: 0 } }}
+        >
+          {renderNav(true)}
+        </Drawer>
+      ) : (
+        <Sider
+          className="app-sider"
+          width={252}
+          collapsedWidth={80}
+          breakpoint="xl"
+          collapsible
+          collapsed={collapsed}
+          onCollapse={setCollapsed}
+          trigger={null}
+          theme="dark"
+        >
+          {renderNav(!collapsed)}
+        </Sider>
+      )}
 
       <Layout>
         <Header className="app-header">
@@ -241,8 +270,17 @@ export function AppLayout() {
             <Button
               className="app-collapse-btn"
               type="text"
-              icon={collapsed ? <MenuUnfoldOutlined /> : <MenuFoldOutlined />}
-              onClick={() => setCollapsed((c) => !c)}
+              icon={
+                isMobile ? (
+                  <MenuOutlined />
+                ) : collapsed ? (
+                  <MenuUnfoldOutlined />
+                ) : (
+                  <MenuFoldOutlined />
+                )
+              }
+              onClick={() => (isMobile ? setDrawerOpen(true) : setCollapsed((c) => !c))}
+              aria-label="Меню"
             />
             <span className="app-header-title">{pageTitle}</span>
           </div>
@@ -262,7 +300,7 @@ export function AppLayout() {
               }}
             >
               <Button className="app-org-btn" icon={<ShopOutlined />}>
-                {activeOrg?.name ?? 'Організація'}
+                <span className="app-org-btn-label">{activeOrg?.name ?? 'Організація'}</span>
                 <DownOutlined style={{ fontSize: 11, opacity: 0.6 }} />
               </Button>
             </Dropdown>
