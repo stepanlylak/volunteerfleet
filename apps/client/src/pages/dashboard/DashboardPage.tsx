@@ -28,6 +28,7 @@ import type { ColumnsType } from 'antd/es/table';
 import type { ExpenseResponse } from '@volunteerfleet/shared';
 import { useDashboardStats } from '../../hooks/useDashboard';
 import { useExpensesList } from '../../hooks/useExpenses';
+import { useIsMobile } from '../../hooks/useIsMobile';
 import { VehicleFormModal } from '../../modals/VehicleFormModal';
 import { ExpenseFormModal } from '../../modals/ExpenseFormModal';
 import { DonationFormModal } from '../../modals/DonationFormModal';
@@ -88,6 +89,7 @@ export function DashboardPage() {
   const [docOpen, setDocOpen] = useState(false);
   const orgRole = useOrgRole();
   const user = useAuth((s) => s.user);
+  const isMobile = useIsMobile();
   const canMutate = orgRole !== null && orgRole !== 'viewer';
 
   const {
@@ -132,6 +134,23 @@ export function DashboardPage() {
     );
   }
 
+  const quickActionButtons = (
+    <>
+      <Button type="primary" icon={<PlusOutlined />} onClick={() => setVehicleOpen(true)}>
+        Додати авто
+      </Button>
+      <Button icon={<DollarOutlined />} onClick={() => setExpenseOpen(true)}>
+        Додати витрату
+      </Button>
+      <Button icon={<RiseOutlined />} onClick={() => setDonationOpen(true)}>
+        Додати надходження
+      </Button>
+      <Button icon={<FileTextOutlined />} onClick={() => setDocOpen(true)}>
+        Додати документ
+      </Button>
+    </>
+  );
+
   return (
     <div>
       {notifContext}
@@ -152,28 +171,18 @@ export function DashboardPage() {
             Огляд активності ініціативи та ключові показники флоту.
           </Typography.Paragraph>
         </div>
-        {canMutate && (
-          <Space wrap>
-            <Button type="primary" icon={<PlusOutlined />} onClick={() => setVehicleOpen(true)}>
-              Додати авто
-            </Button>
-            <Button icon={<DollarOutlined />} onClick={() => setExpenseOpen(true)}>
-              Додати витрату
-            </Button>
-            <Button icon={<RiseOutlined />} onClick={() => setDonationOpen(true)}>
-              Додати надходження
-            </Button>
-            <Button icon={<FileTextOutlined />} onClick={() => setDocOpen(true)}>
-              Додати документ
-            </Button>
-          </Space>
-        )}
+        {canMutate &&
+          (isMobile ? (
+            <div className="dashboard-actions">{quickActionButtons}</div>
+          ) : (
+            <Space wrap>{quickActionButtons}</Space>
+          ))}
       </div>
       <div style={{ marginBottom: 24 }} />
 
       {/* KPI row */}
-      <Row gutter={[16, 16]}>
-        <Col xs={24} sm={12} lg={6}>
+      <Row gutter={isMobile ? [10, 10] : [16, 16]} className="dashboard-kpi">
+        <Col xs={12} sm={12} lg={6}>
           <Card>
             {isLoading ? (
               <Skeleton active paragraph={{ rows: 1 }} />
@@ -192,7 +201,7 @@ export function DashboardPage() {
           </Card>
         </Col>
 
-        <Col xs={24} sm={12} lg={6}>
+        <Col xs={12} sm={12} lg={6}>
           <Card>
             {isLoading ? (
               <Skeleton active paragraph={{ rows: 1 }} />
@@ -211,7 +220,7 @@ export function DashboardPage() {
           </Card>
         </Col>
 
-        <Col xs={24} sm={12} lg={6}>
+        <Col xs={12} sm={12} lg={6}>
           <Card>
             {isLoading ? (
               <Skeleton active paragraph={{ rows: 1 }} />
@@ -230,7 +239,7 @@ export function DashboardPage() {
           </Card>
         </Col>
 
-        <Col xs={24} sm={12} lg={6}>
+        <Col xs={12} sm={12} lg={6}>
           <Card>
             {isLoading ? (
               <Skeleton active paragraph={{ rows: 1 }} />
@@ -249,7 +258,7 @@ export function DashboardPage() {
           </Card>
         </Col>
 
-        <Col xs={24} sm={12} lg={6}>
+        <Col xs={12} sm={12} lg={6}>
           <Card>
             {isLoading ? (
               <Skeleton active paragraph={{ rows: 1 }} />
@@ -274,7 +283,7 @@ export function DashboardPage() {
       <Row gutter={[16, 16]} style={{ marginTop: 24 }}>
         {/* Recent expenses */}
         <Col xs={24} lg={16}>
-          <Card title="Останні витрати" extra={<Link to="/expenses">Переглянути всі ↗</Link>}>
+          <Card title="Останні витрати" extra={<Link to="/finances">Переглянути всі ↗</Link>}>
             <Typography.Text type="secondary" style={{ display: 'block', marginBottom: 12 }}>
               Останні 5 транзакцій за транспортними засобами
             </Typography.Text>
@@ -282,6 +291,30 @@ export function DashboardPage() {
               <Skeleton active paragraph={{ rows: 5 }} />
             ) : (recentExpenses?.items?.length ?? 0) === 0 ? (
               <Empty description="Поки що немає витрат" />
+            ) : isMobile ? (
+              <div className="dashboard-expenses">
+                {(recentExpenses?.items ?? []).map((expense) => (
+                  <div key={expense.id} className="dashboard-expenses__row">
+                    <div className="dashboard-expenses__main">
+                      {expense.vehicle ? (
+                        <Link to={`/vehicles/${expense.vehicle.id}`}>
+                          {expense.vehicle.identifier}
+                          {expense.vehicle.brand ? ` · ${expense.vehicle.brand}` : ''}
+                        </Link>
+                      ) : (
+                        <span>—</span>
+                      )}
+                      <Typography.Text type="secondary" style={{ fontSize: 12 }}>
+                        {new Date(expense.expenseDate).toLocaleDateString('uk-UA')} ·{' '}
+                        {expense.category.name}
+                      </Typography.Text>
+                    </div>
+                    <span className="dashboard-expenses__amount">
+                      {formatCurrency(expense.amountMinor, expense.currency)}
+                    </span>
+                  </div>
+                ))}
+              </div>
             ) : (
               <Table
                 rowKey="id"
