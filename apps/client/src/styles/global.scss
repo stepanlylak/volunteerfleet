@@ -422,6 +422,38 @@ body {
   }
 }
 
+// ---------- Public pages ----------
+
+.public-content {
+  width: 100%;
+  max-width: 1040px;
+  margin: 0 auto;
+  padding: 24px;
+}
+
+.public-gallery-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(180px, 1fr));
+  gap: 12px;
+
+  &__item {
+    aspect-ratio: 4 / 3;
+    overflow: hidden;
+    border-radius: 8px;
+  }
+}
+
+@media (max-width: 767.98px) {
+  .public-content {
+    padding: 12px;
+  }
+
+  .public-gallery-grid {
+    grid-template-columns: repeat(2, 1fr);
+    gap: 8px;
+  }
+}
+
 // ---------- Dashboard ----------
 
 .dashboard-expenses {
