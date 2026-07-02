@@ -7,13 +7,16 @@ import {
   Image,
   Input,
   Pagination,
+  Select,
   Space,
   Spin,
   Switch,
   Table,
+  Tag,
   Tooltip,
   Typography,
 } from 'antd';
+import type { SelectProps } from 'antd';
 import type { ColumnsType, TablePaginationConfig } from 'antd/es/table';
 import type { FilterValue, SorterResult } from 'antd/es/table/interface';
 import dayjs from 'dayjs';
@@ -25,11 +28,7 @@ import {
   type VehicleStatus,
 } from '@volunteerfleet/shared';
 import { VehicleFormModal } from '../../modals/VehicleFormModal';
-import {
-  VehicleStatusTag,
-  softColorStyle,
-  solidColorStyle,
-} from '../../components/VehicleStatusTag';
+import { VehicleStatusTag, softColorStyle } from '../../components/VehicleStatusTag';
 import { useVehicles } from '../../hooks/useVehicles';
 import { useIsMobile } from '../../hooks/useIsMobile';
 import { useAuth, useOrgRole } from '../../stores/auth.store';
@@ -43,6 +42,40 @@ function isMonthGroup(row: TableRow): row is MonthGroupRow {
 }
 
 const GROUP_COLS = 6; // total number of table columns
+
+const STATUS_FILTER_OPTIONS = VEHICLE_STATUSES.map((s) => ({
+  value: s,
+  label: VEHICLE_STATUS_CONFIG[s].label,
+}));
+
+// Keeps the status colors from the old filter chips: soft-colored tags for
+// selected values, colored dots in the dropdown options.
+const statusTagRender: SelectProps['tagRender'] = ({ label, value, closable, onClose }) => {
+  const cfg = VEHICLE_STATUS_CONFIG[value as VehicleStatus];
+  return (
+    <Tag
+      closable={closable}
+      onClose={onClose}
+      onMouseDown={(event) => {
+        event.preventDefault();
+        event.stopPropagation();
+      }}
+      style={{ ...(cfg ? softColorStyle(cfg.color) : {}), fontWeight: 500, marginInlineEnd: 4 }}
+    >
+      {label}
+    </Tag>
+  );
+};
+
+const statusOptionRender: SelectProps['optionRender'] = (option) => {
+  const cfg = VEHICLE_STATUS_CONFIG[option.value as VehicleStatus];
+  return (
+    <Space size="small">
+      <span className="status-select-dot" style={{ background: cfg.color }} />
+      {cfg.label}
+    </Space>
+  );
+};
 
 function VehicleMobileCard({ vehicle }: { vehicle: VehicleResponse }) {
   return (
@@ -300,6 +333,23 @@ export function VehiclesListPage() {
               setSearch(value.trim());
             }}
           />
+          <Select<VehicleStatus[]>
+            mode="multiple"
+            allowClear
+            placeholder="Статус"
+            aria-label="Фільтр за статусом"
+            value={statuses}
+            onChange={(values) => {
+              setPage(1);
+              setStatuses(values);
+            }}
+            options={STATUS_FILTER_OPTIONS}
+            optionRender={statusOptionRender}
+            tagRender={statusTagRender}
+            maxTagCount="responsive"
+            showSearch={false}
+            style={{ width: isMobile ? '100%' : 300 }}
+          />
           <Space size="small">
             <Switch
               checked={hasAlerts === true}
@@ -320,44 +370,6 @@ export function VehiclesListPage() {
             />
             <Typography.Text>По місяцях</Typography.Text>
           </Space>
-        </div>
-        <div className="status-filter">
-          <Typography.Text type="secondary" className="status-filter__label">
-            Статус
-          </Typography.Text>
-          {VEHICLE_STATUSES.map((s) => {
-            const cfg = VEHICLE_STATUS_CONFIG[s];
-            const active = statuses.includes(s);
-            return (
-              <button
-                key={s}
-                type="button"
-                className={`status-chip${active ? ' status-chip--active' : ''}`}
-                style={active ? solidColorStyle(cfg.color) : softColorStyle(cfg.color)}
-                aria-pressed={active}
-                onClick={() => {
-                  setPage(1);
-                  setStatuses((prev) =>
-                    prev.includes(s) ? prev.filter((x) => x !== s) : [...prev, s],
-                  );
-                }}
-              >
-                {cfg.label}
-              </button>
-            );
-          })}
-          {statuses.length > 0 && (
-            <button
-              type="button"
-              className="status-chip status-chip--clear"
-              onClick={() => {
-                setPage(1);
-                setStatuses([]);
-              }}
-            >
-              Скинути
-            </button>
-          )}
         </div>
       </div>
       {isMobile ? (

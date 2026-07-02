@@ -1,6 +1,6 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import '@testing-library/jest-dom';
-import { render, screen } from '@testing-library/react';
+import { fireEvent, render, screen } from '@testing-library/react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { MemoryRouter } from 'react-router-dom';
 import type { VehicleResponse, VehicleStatus } from '@volunteerfleet/shared';
@@ -167,6 +167,24 @@ describe('VehiclesListPage cover column', () => {
     // Should have 2 cover images and 1 placeholder
     expect(screen.getAllByAltText(/Toyota Hilux|Nissan Navara/)).toHaveLength(2);
     expect(screen.getByText('Немає фото')).toBeInTheDocument();
+  });
+});
+
+describe('VehiclesListPage status filter', () => {
+  it('filters by status via the multiselect dropdown', () => {
+    mockUseVehicles.mockReturnValue({
+      data: { items: [createMockVehicle()], total: 1, page: 1, pageSize: 20 },
+      isFetching: false,
+    } as ReturnType<typeof useVehicles>);
+
+    renderWithProviders(<VehiclesListPage />);
+
+    fireEvent.mouseDown(screen.getByRole('combobox', { name: 'Фільтр за статусом' }));
+    fireEvent.click(screen.getByText('Оплачено'));
+
+    expect(mockUseVehicles).toHaveBeenLastCalledWith(
+      expect.objectContaining({ statuses: ['paid'], page: 1 }),
+    );
   });
 });
 
