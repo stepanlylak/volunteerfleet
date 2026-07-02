@@ -20,7 +20,7 @@ export function PublicLayout() {
           </Typography.Title>
         </Link>
       </Header>
-      <Content style={{ width: '100%', maxWidth: 1040, margin: '0 auto', padding: 24 }}>
+      <Content className="public-content">
         <Outlet />
       </Content>
     </Layout>

@@ -16,6 +16,7 @@ import { useQuery } from '@tanstack/react-query';
 import type { PublicVehicleGallery } from '@volunteerfleet/shared';
 import { VEHICLE_GALLERY_PRESENTATION } from '@volunteerfleet/shared';
 import { publicApi } from '../../api/public.api';
+import { useIsMobile } from '../../hooks/useIsMobile';
 import { formatCurrency, formatDate } from '../../utils/format';
 
 function GallerySection({ gallery }: { gallery: PublicVehicleGallery }) {
@@ -38,18 +39,18 @@ function GallerySection({ gallery }: { gallery: PublicVehicleGallery }) {
         </Typography.Paragraph>
       )}
       <Image.PreviewGroup>
-        <Space wrap size="middle">
+        <div className="public-gallery-grid">
           {gallery.items.map((item) => (
-            <Image
-              key={item.id}
-              width={220}
-              height={150}
-              style={{ objectFit: 'cover' }}
-              src={publicApi.getGalleryItemDownloadUrl(item.id)}
-              alt={item.caption ?? title}
-            />
+            <div key={item.id} className="public-gallery-grid__item">
+              <Image
+                style={{ width: '100%', height: '100%', objectFit: 'cover' }}
+                wrapperStyle={{ width: '100%', height: '100%' }}
+                src={publicApi.getGalleryItemDownloadUrl(item.id)}
+                alt={item.caption ?? title}
+              />
+            </div>
           ))}
-        </Space>
+        </div>
       </Image.PreviewGroup>
     </div>
   );
@@ -57,6 +58,7 @@ function GallerySection({ gallery }: { gallery: PublicVehicleGallery }) {
 
 export function PublicVehiclePage() {
   const { orgId, vehicleId } = useParams<{ orgId: string; vehicleId: string }>();
+  const isMobile = useIsMobile();
   const { data, isLoading, isError } = useQuery({
     queryKey: ['public', 'vehicle', orgId, vehicleId],
     queryFn: () => publicApi.getVehicle(orgId!, vehicleId!),
@@ -87,7 +89,7 @@ export function PublicVehiclePage() {
   return (
     <Space direction="vertical" size="large" style={{ width: '100%' }}>
       <div>
-        <Typography.Title level={1}>
+        <Typography.Title level={isMobile ? 2 : 1}>
           {data.brand} {data.model}
         </Typography.Title>
         <Space wrap>
