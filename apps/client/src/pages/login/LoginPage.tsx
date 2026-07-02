@@ -35,25 +35,10 @@ export function LoginPage() {
   };
 
   return (
-    <div
-      style={{
-        minHeight: '100vh',
-        display: 'flex',
-        alignItems: 'center',
-        justifyContent: 'center',
-        background: 'linear-gradient(135deg, #e6f0ff 0%, #f0f2f5 100%)',
-      }}
-    >
-      <Card
-        style={{
-          width: 420,
-          boxShadow: '0 4px 24px rgba(0,0,0,0.10)',
-          borderRadius: 12,
-        }}
-        styles={{ body: { padding: '40px 40px 32px' } }}
-      >
+    <div className="login-page">
+      <Card className="login-card">
         <div style={{ textAlign: 'center', marginBottom: 32 }}>
-          <img src="/volunteer-fleet-login-logo.png" alt="VolunteerFleet" style={{ height: 111 }} />
+          <img src="/volunteer-fleet-login-logo.png" alt="VolunteerFleet" className="login-logo" />
           <br />
           <Typography.Text type="secondary">Платформа обліку транспорту ЗСУ</Typography.Text>
         </div>
