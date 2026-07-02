@@ -400,6 +400,7 @@ export function FileAttachmentField({
                   danger
                   icon={<DeleteOutlined />}
                   disabled={disabled}
+                  aria-label="Прибрати посилання"
                   onClick={() =>
                     onNewLinksChange?.(newLinks.filter((link) => link.id !== entry.item.id))
                   }
@@ -477,6 +478,7 @@ function ExistingAttachmentItem({
             href={openUrl}
             target="_blank"
             rel="noopener noreferrer"
+            aria-label={item.kind === 'link' ? 'Відкрити посилання' : 'Завантажити'}
           />
         ) : null,
         canRemove ? (
@@ -487,6 +489,7 @@ function ExistingAttachmentItem({
             icon={<DeleteOutlined />}
             disabled={disabled}
             onClick={onRemove}
+            aria-label="Прибрати"
           />
         ) : null,
       ].filter(Boolean)}
@@ -552,6 +555,7 @@ function NewFileAttachmentItem({
           icon={<DeleteOutlined />}
           disabled={disabled}
           onClick={onRemove}
+          aria-label="Прибрати файл"
         />,
       ]}
     >

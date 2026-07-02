@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import {
   Button,
   Empty,
+  Flex,
   Form,
   Image,
   Input,
@@ -315,7 +316,7 @@ export function VehicleGalleryModal({
     >
       <Form form={form} layout="vertical" onFinish={handleFinish} disabled={!canMutate}>
         {!isMain && (
-          <Space size="large" align="start" style={{ width: '100%', marginBottom: 16 }}>
+          <Flex gap={16} align="flex-start" style={{ marginBottom: 16 }}>
             <Form.Item
               name="name"
               label="Назва"
@@ -332,7 +333,7 @@ export function VehicleGalleryModal({
             >
               <Switch />
             </Form.Item>
-          </Space>
+          </Flex>
         )}
 
         {isEdit && gallery && (
@@ -349,14 +350,7 @@ export function VehicleGalleryModal({
               >
                 <SortableContext items={localItems.map((i) => i.id)} strategy={rectSortingStrategy}>
                   <Image.PreviewGroup>
-                    <div
-                      style={{
-                        display: 'grid',
-                        gridTemplateColumns: 'repeat(auto-fill, minmax(180px, 1fr))',
-                        gap: 12,
-                        marginBottom: 16,
-                      }}
-                    >
+                    <div className="vehicle-gallery-grid">
                       {localItems.map((item) => {
                         const isExplicitCover = gallery.explicitCoverItemId === item.id;
                         const isEffectiveCover = gallery.effectiveCoverItemId === item.id;

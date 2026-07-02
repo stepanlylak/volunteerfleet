@@ -330,6 +330,44 @@ body {
   }
 }
 
+// ---------- Mobile modals (< md) ----------
+// Single shared place for the mobile modal pattern: every modal opens near
+// the top at (almost) full width with an internally scrollable body, so the
+// footer stays reachable with the on-screen keyboard open. Confirm dialogs
+// (Modal.confirm / Popconfirm) keep their compact default look.
+
+@media (max-width: 767.98px) {
+  .ant-modal:not(.ant-modal-confirm) {
+    top: 8px;
+    width: calc(100vw - 16px) !important;
+    max-width: calc(100vw - 16px);
+    margin: 0 auto;
+    padding-bottom: 8px;
+
+    .ant-modal-body {
+      max-height: calc(100vh - 170px);
+      max-height: calc(100dvh - 170px);
+      overflow-y: auto;
+    }
+  }
+}
+
+// ---------- Vehicle gallery modal ----------
+
+.vehicle-gallery-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(180px, 1fr));
+  gap: 12px;
+  margin-bottom: 16px;
+}
+
+@media (max-width: 767.98px) {
+  .vehicle-gallery-grid {
+    grid-template-columns: repeat(2, 1fr);
+    gap: 8px;
+  }
+}
+
 // ---------- Mobile shell (< md) ----------
 
 @media (max-width: 767.98px) {
