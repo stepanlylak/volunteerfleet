@@ -384,6 +384,70 @@ body {
   }
 }
 
+// ---------- Dashboard ----------
+
+.dashboard-expenses {
+  display: flex;
+  flex-direction: column;
+
+  &__row {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    padding: 8px 0;
+    border-bottom: 1px solid $vf-border;
+
+    &:last-child {
+      border-bottom: none;
+      padding-bottom: 0;
+    }
+  }
+
+  &__main {
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+    min-width: 0;
+  }
+
+  &__amount {
+    font-weight: 600;
+    white-space: nowrap;
+    font-variant-numeric: tabular-nums;
+  }
+}
+
+@media (max-width: 767.98px) {
+  .dashboard-actions {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 8px;
+    width: 100%;
+
+    .ant-btn {
+      width: 100%;
+      padding-inline: 8px;
+      font-size: 13px;
+    }
+  }
+
+  .dashboard-kpi {
+    .ant-card-body {
+      padding: 12px 14px;
+    }
+
+    .ant-statistic-title {
+      font-size: 13px;
+      margin-bottom: 2px;
+    }
+
+    .ant-statistic-content {
+      font-size: 17px;
+    }
+  }
+}
+
 // ---------- Documents mobile cards ----------
 
 .doc-cards {
