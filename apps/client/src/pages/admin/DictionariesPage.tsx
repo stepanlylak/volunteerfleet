@@ -78,7 +78,13 @@ function DictionaryTable({ type }: { type: DictionaryType }) {
       >
         Додати
       </Button>
-      <Table rowKey="id" loading={isFetching} columns={columns} dataSource={data ?? []} />
+      <Table
+        rowKey="id"
+        loading={isFetching}
+        columns={columns}
+        dataSource={data ?? []}
+        scroll={{ x: 'max-content' }}
+      />
       <DictionaryItemModal
         open={modalOpen}
         type={type}

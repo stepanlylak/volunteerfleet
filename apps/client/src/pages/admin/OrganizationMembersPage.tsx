@@ -113,10 +113,10 @@ export function OrganizationMembersPage() {
 
   return (
     <Space direction="vertical" size="large" style={{ width: '100%' }}>
-      <Space align="center" style={{ justifyContent: 'space-between', width: '100%' }}>
+      <Space wrap align="center" style={{ justifyContent: 'space-between', width: '100%' }}>
         <Space>
           <Link to="/admin/organizations">
-            <Button icon={<ArrowLeftOutlined />} type="text" />
+            <Button icon={<ArrowLeftOutlined />} type="text" aria-label="Назад до організацій" />
           </Link>
           <Typography.Title level={2} style={{ margin: 0 }}>
             Учасники: {org?.name ?? '...'}
@@ -132,6 +132,7 @@ export function OrganizationMembersPage() {
         loading={isFetching}
         columns={columns}
         dataSource={(org?.members as MemberWithUser[]) ?? []}
+        scroll={{ x: 'max-content' }}
         pagination={false}
       />
 
