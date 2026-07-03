@@ -1,6 +1,6 @@
 import { describe, it, expect, vi } from 'vitest';
 import '@testing-library/jest-dom';
-import { fireEvent, render, screen } from '@testing-library/react';
+import { act, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { MemoryRouter } from 'react-router-dom';
 import type {
   DonationFinancialEntry,
@@ -82,21 +82,45 @@ describe('FinancialEntriesMobileList', () => {
     expect(screen.getByText(/≈/)).toBeInTheDocument();
   });
 
-  it('invokes edit and documents callbacks', () => {
+  it('invokes edit and documents callbacks', async () => {
     const handlers = renderList();
 
-    fireEvent.click(screen.getAllByRole('button', { name: 'Редагувати' })[0]!);
+    await act(async () => {
+      fireEvent.click(screen.getAllByRole('button', { name: 'Дії' })[0]!);
+      await new Promise((r) => setTimeout(r, 100));
+    });
+    await waitFor(() => {
+      expect(document.querySelector('.ant-dropdown-menu')).toBeInTheDocument();
+    });
+    fireEvent.click(screen.getByRole('menuitem', { name: /Редагувати/ }));
     expect(handlers.onEdit).toHaveBeenCalledWith(expenseEntry);
 
     fireEvent.click(screen.getByRole('button', { name: 'Документи' }));
     expect(handlers.onShowDocuments).toHaveBeenCalledWith(expenseEntry);
   });
 
+  it('invokes delete callback from the dropdown menu', async () => {
+    const handlers = renderList();
+
+    await act(async () => {
+      fireEvent.click(screen.getAllByRole('button', { name: 'Дії' })[0]!);
+      await new Promise((r) => setTimeout(r, 100));
+    });
+    await waitFor(() => {
+      expect(document.querySelector('.ant-dropdown-menu')).toBeInTheDocument();
+    });
+    fireEvent.click(screen.getByRole('menuitem', { name: /Видалити/ }));
+    await waitFor(() => {
+      expect(screen.getByRole('button', { name: 'Так' })).toBeInTheDocument();
+    });
+    fireEvent.click(screen.getByRole('button', { name: 'Так' }));
+    expect(handlers.onDelete).toHaveBeenCalledWith(expenseEntry);
+  });
+
   it('hides mutation actions for viewers', () => {
     renderList({ canMutate: false });
 
-    expect(screen.queryByRole('button', { name: 'Редагувати' })).not.toBeInTheDocument();
-    expect(screen.queryByRole('button', { name: 'Видалити' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Дії' })).not.toBeInTheDocument();
     // Documents button remains available for expenses
     expect(screen.getByRole('button', { name: 'Документи' })).toBeInTheDocument();
   });

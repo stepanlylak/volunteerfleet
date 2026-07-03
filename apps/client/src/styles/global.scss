@@ -711,15 +711,6 @@ body {
     flex-wrap: wrap;
     gap: 4px 10px;
   }
-
-  &__actions {
-    display: flex;
-    align-items: center;
-    justify-content: flex-end;
-    gap: 4px;
-    padding-top: 6px;
-    border-top: 1px solid $vf-border;
-  }
 }
 
 .status-select-dot {
