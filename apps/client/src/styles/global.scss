@@ -1191,6 +1191,14 @@ body {
   .vf-sh__stat {
     flex: 1;
   }
+
+  .vf-sh__entry {
+    grid-template-columns: 1fr;
+  }
+
+  .vf-sh__marker {
+    display: none;
+  }
 }
 
 @media (prefers-reduced-motion: reduce) {
