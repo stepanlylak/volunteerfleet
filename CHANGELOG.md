@@ -2,6 +2,30 @@
 
 All notable changes to this project will be documented in this file.
 
+## [3.2.0] - 2026-07-03
+
+### Highlights
+
+- Adapted the whole app for mobile: drawer navigation shell, card lists instead of tables (vehicles,
+  financial entries, documents, donors), compact dashboard KPI grid with a recent expenses list, a shared
+  mobile modal pattern with gallery grids, and mobile-friendly admin and organization settings screens.
+- Made the donor-facing public vehicle page gallery responsive.
+- Added dropdown action menus with file-type and folder icons for documents and financial entries, plus
+  inline group expansion in the desktop documents table.
+- Added document attachments to donations: donation entries now show document counts and open the same
+  documents viewer as expenses.
+- Replaced vehicle status filter chips with a colored multiselect.
+- Tidied finance screens: add buttons aligned with the summary row, a unified details column for expenses
+  and donations, and a compact summary header on the finances page.
+
+### Fixes
+
+- Restored default Ant Design tree expansion and removed a duplicate expand icon in the desktop documents
+  table.
+- Removed a duplicate copy icon in the donors UUID column.
+- Adjusted mobile paddings, font sizes, and label text in the status summary.
+- Opened downloads and external links with `noopener,noreferrer`.
+
 ## [3.1.1] - 2026-06-26
 
 ### Highlights
