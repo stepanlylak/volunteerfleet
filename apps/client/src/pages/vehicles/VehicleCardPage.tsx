@@ -6,7 +6,16 @@ import {
   EditOutlined,
   EyeInvisibleOutlined,
   EyeOutlined,
+  FileExcelOutlined,
+  FileImageOutlined,
+  FileMarkdownOutlined,
+  FileOutlined,
+  FilePdfOutlined,
+  FilePptOutlined,
   FileTextOutlined,
+  FileWordOutlined,
+  FileZipOutlined,
+  FolderOutlined,
   LinkOutlined,
   MoreOutlined,
   PaperClipOutlined,
@@ -160,6 +169,37 @@ function buildDocumentTableRows(docs: DocumentResponse[]): DocTableRow[] {
   return rows;
 }
 
+function getFileTypeIconComponent(mimeType?: string | null) {
+  if (!mimeType) return FileOutlined;
+  if (mimeType.startsWith('image/')) return FileImageOutlined;
+  if (mimeType === 'application/pdf') return FilePdfOutlined;
+  if (
+    mimeType === 'application/msword' ||
+    mimeType === 'application/vnd.openxmlformats-officedocument.wordprocessingml.document'
+  ) {
+    return FileWordOutlined;
+  }
+  if (
+    mimeType === 'application/vnd.ms-excel' ||
+    mimeType === 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' ||
+    mimeType === 'text/csv'
+  ) {
+    return FileExcelOutlined;
+  }
+  if (
+    mimeType === 'application/vnd.ms-powerpoint' ||
+    mimeType === 'application/vnd.openxmlformats-officedocument.presentationml.presentation'
+  ) {
+    return FilePptOutlined;
+  }
+  if (mimeType === 'application/zip' || mimeType === 'application/x-zip-compressed') {
+    return FileZipOutlined;
+  }
+  if (mimeType === 'text/markdown') return FileMarkdownOutlined;
+  if (mimeType.startsWith('text/')) return FileTextOutlined;
+  return FileOutlined;
+}
+
 function renderDescription(value: string | null) {
   const text = value?.trim() || '—';
   return (
@@ -198,6 +238,7 @@ function DocumentMobileCard({
   onOpen: () => void;
 }) {
   const isImage = row.kind === 'upload' && row.mimeType?.startsWith('image/');
+  const FileIcon = row.kind === 'link' ? LinkOutlined : getFileTypeIconComponent(row.mimeType);
   const actionItems: MenuProps['items'] = [
     {
       key: 'open',
@@ -262,7 +303,7 @@ function DocumentMobileCard({
             preview={false}
           />
         ) : (
-          <FileTextOutlined className="doc-card__icon" />
+          <FileIcon className="doc-card__icon" />
         )}
         <Typography.Paragraph className="doc-card__name" ellipsis={{ rows: 2 }}>
           {row.name}
@@ -374,7 +415,7 @@ function DocumentsMobileList({
                 <DownOutlined
                   className={`doc-card__chevron${expanded ? ' doc-card__chevron--open' : ''}`}
                 />
-                <FileTextOutlined className="doc-card__icon" />
+                <FolderOutlined className="doc-card__icon" />
                 <Typography.Paragraph className="doc-card__name" ellipsis={{ rows: 2 }}>
                   {row.name}
                 </Typography.Paragraph>
@@ -1196,7 +1237,7 @@ export function VehicleCardPage() {
                             if (r.isGroup) {
                               return (
                                 <Space>
-                                  <FileTextOutlined />
+                                  <FolderOutlined />
                                   <span style={{ fontWeight: 500 }}>{r.name}</span>
                                   <Tag>{r.count} файл.</Tag>
                                 </Space>
