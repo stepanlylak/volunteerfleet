@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import {
   DeleteOutlined,
   DownloadOutlined,
@@ -492,6 +492,7 @@ export function VehicleCardPage() {
   const [previewInitialIndex, setPreviewInitialIndex] = useState(0);
   const [galleryModalOpen, setGalleryModalOpen] = useState(false);
   const [editingGallery, setEditingGallery] = useState<VehicleGalleryResponse | undefined>();
+  const [expandedDesktopGroups, setExpandedDesktopGroups] = useState<string[]>([]);
 
   const queryClient = useQueryClient();
   const deleteExpense = useDeleteExpense(id);
@@ -522,6 +523,19 @@ export function VehicleCardPage() {
     return true;
   });
   const documentTableRows = buildDocumentTableRows(filteredDocuments);
+  const desktopDocumentRows = useMemo(() => {
+    return documentTableRows.flatMap((row) => {
+      if (row.isGroup && expandedDesktopGroups.includes(row.groupId)) {
+        return [row, ...row.children];
+      }
+      return [row];
+    });
+  }, [documentTableRows, expandedDesktopGroups]);
+  const toggleDesktopGroup = (groupId: string) => {
+    setExpandedDesktopGroups((prev) =>
+      prev.includes(groupId) ? prev.filter((id) => id !== groupId) : [...prev, groupId],
+    );
+  };
   const hasCompletePublicPage =
     vehicle?.isPublic &&
     Boolean(vehicle.publicSummary?.trim()) &&
@@ -1202,16 +1216,19 @@ export function VehicleCardPage() {
                   />
                 ) : (
                   <Table<DocTableRow>
-                    dataSource={documentTableRows}
+                    dataSource={desktopDocumentRows}
                     loading={docsLoading}
                     rowKey="key"
                     size="small"
                     pagination={false}
                     locale={{ emptyText: 'Документів ще немає' }}
+                    rowClassName={(record) =>
+                      !record.isGroup && record.isGroupChild ? 'doc-table-row--child' : ''
+                    }
                     onRow={(record) => ({
                       onClick: () => {
                         if (record.isGroup) {
-                          openDocumentsPreview(record.children, 0);
+                          toggleDesktopGroup(record.groupId);
                           return;
                         }
                         if (record.groupId) {
@@ -1235,14 +1252,26 @@ export function VehicleCardPage() {
                           dataIndex: 'name',
                           render: (name: string, r) => {
                             if (r.isGroup) {
+                              const expanded = expandedDesktopGroups.includes(r.groupId);
                               return (
                                 <Space>
                                   <FolderOutlined />
+                                  <DownOutlined
+                                    className={`doc-card__chevron${expanded ? ' doc-card__chevron--open' : ''}`}
+                                    onClick={(e) => {
+                                      e.stopPropagation();
+                                      toggleDesktopGroup(r.groupId);
+                                    }}
+                                  />
                                   <span style={{ fontWeight: 500 }}>{r.name}</span>
                                   <Tag>{r.count} файл.</Tag>
                                 </Space>
                               );
                             }
+                            const FileIcon =
+                              r.kind === 'link'
+                                ? LinkOutlined
+                                : getFileTypeIconComponent(r.mimeType);
                             return r.kind === 'upload' && r.mimeType?.startsWith('image/') ? (
                               <Space>
                                 <Image
@@ -1255,7 +1284,10 @@ export function VehicleCardPage() {
                                 <span>{name}</span>
                               </Space>
                             ) : (
-                              name
+                              <Space>
+                                <FileIcon />
+                                <span>{name}</span>
+                              </Space>
                             );
                           },
                         },
