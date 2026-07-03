@@ -1222,6 +1222,7 @@ export function VehicleCardPage() {
                     size="small"
                     pagination={false}
                     locale={{ emptyText: 'Документів ще немає' }}
+                    childrenColumnName="__noChildren"
                     rowClassName={(record) =>
                       !record.isGroup && record.isGroupChild ? 'doc-table-row--child' : ''
                     }
@@ -1255,7 +1256,6 @@ export function VehicleCardPage() {
                               const expanded = expandedDesktopGroups.includes(r.groupId);
                               return (
                                 <Space>
-                                  <FolderOutlined />
                                   <DownOutlined
                                     className={`doc-card__chevron${expanded ? ' doc-card__chevron--open' : ''}`}
                                     onClick={(e) => {
@@ -1263,6 +1263,7 @@ export function VehicleCardPage() {
                                       toggleDesktopGroup(r.groupId);
                                     }}
                                   />
+                                  <FolderOutlined />
                                   <span style={{ fontWeight: 500 }}>{r.name}</span>
                                   <Tag>{r.count} файл.</Tag>
                                 </Space>
