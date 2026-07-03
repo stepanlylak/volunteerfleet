@@ -1,6 +1,5 @@
 import { useState } from 'react';
 import {
-  CopyOutlined,
   EyeInvisibleOutlined,
   PlusOutlined,
   SearchOutlined,
@@ -99,11 +98,6 @@ export function DonorsPage() {
     }
   };
 
-  const handleCopyUuid = (uuid: string) => {
-    void navigator.clipboard.writeText(uuid);
-    message.success('UUID скопійовано');
-  };
-
   const handleTableChange = (pagination: TablePaginationConfig) => {
     setPage(pagination.current ?? 1);
     setPageSize(pagination.pageSize ?? 20);
@@ -120,19 +114,9 @@ export function DonorsPage() {
       dataIndex: 'id',
       key: 'id',
       render: (id: string) => (
-        <Space>
-          <Typography.Text code copyable={{ text: id, tooltips: ['Копіювати', 'Скопійовано'] }}>
-            {id.slice(0, 8)}...
-          </Typography.Text>
-          <Tooltip title="Копіювати UUID">
-            <Button
-              type="text"
-              size="small"
-              icon={<CopyOutlined />}
-              onClick={() => handleCopyUuid(id)}
-            />
-          </Tooltip>
-        </Space>
+        <Typography.Text code copyable={{ text: id, tooltips: ['Копіювати', 'Скопійовано'] }}>
+          {id.slice(0, 8)}...
+        </Typography.Text>
       ),
     },
     {
