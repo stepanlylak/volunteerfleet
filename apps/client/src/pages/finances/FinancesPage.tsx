@@ -5,26 +5,25 @@ import {
   PlusOutlined,
   DeleteOutlined,
   EditOutlined,
-  MoreOutlined,
 } from '@ant-design/icons';
 import {
+  Badge,
   Button,
   Col,
   DatePicker,
   Drawer,
-  Dropdown,
   Empty,
-  Modal,
   Pagination,
+  Popconfirm,
   Row,
   Select,
   Space,
   Statistic,
   Table,
   Tag,
+  Tooltip,
   Typography,
 } from 'antd';
-import type { MenuProps } from 'antd';
 import type { ColumnsType, TablePaginationConfig } from 'antd/es/table';
 import dayjs from 'dayjs';
 import type { Dayjs } from 'dayjs';
@@ -206,22 +205,10 @@ export function FinancesPage() {
       title: 'Деталі',
       key: 'details',
       render: (_: unknown, row: FinancialEntry) => {
-        const isExpense = row.type === 'expense';
-        const count = isExpense ? (row as ExpenseFinancialEntry).documentCount : 0;
-        return (
-          <Space size="small">
-            {isExpense ? <Tag>{row.category.name}</Tag> : row.donor.name}
-            {isExpense && (
-              <Button
-                type="text"
-                icon={<PaperClipOutlined />}
-                disabled={count === 0}
-                onClick={() => setDocModalExpense({ vehicleId: row.vehicle.id, expenseId: row.id })}
-                aria-label="Документи"
-              />
-            )}
-          </Space>
-        );
+        if (row.type === 'expense') {
+          return <Tag>{row.category.name}</Tag>;
+        }
+        return row.donor.name;
       },
     },
     {
@@ -231,45 +218,58 @@ export function FinancesPage() {
       ellipsis: true,
       render: renderDescription,
     },
+    {
+      title: 'Документи',
+      key: 'documents',
+      width: 90,
+      align: 'center',
+      render: (_: unknown, row: FinancialEntry) => {
+        if (row.type !== 'expense') return null;
+        const expenseRow = row as ExpenseFinancialEntry;
+        const count = expenseRow.documentCount;
+        return (
+          <Tooltip title={count > 0 ? 'Переглянути документи' : 'Немає документів'}>
+            <Badge count={count} size="small">
+              <Button
+                type="text"
+                icon={<PaperClipOutlined />}
+                disabled={count === 0}
+                onClick={() => setDocModalExpense({ vehicleId: row.vehicle.id, expenseId: row.id })}
+              />
+            </Badge>
+          </Tooltip>
+        );
+      },
+    },
     ...(canMutate
       ? [
           {
             title: 'Дії',
             key: 'actions',
-            width: 70,
+            width: 90,
             align: 'center' as const,
-            render: (_: unknown, row: FinancialEntry) => {
-              const items: MenuProps['items'] = [
-                {
-                  key: 'edit',
-                  icon: <EditOutlined />,
-                  label: 'Редагувати',
-                  onClick: () => void handleEditRow(row),
-                },
-                { type: 'divider' as const },
-                {
-                  key: 'delete',
-                  icon: <DeleteOutlined />,
-                  label: 'Видалити',
-                  danger: true,
-                  onClick: () => {
-                    Modal.confirm({
-                      title: 'Видалити запис?',
-                      okText: 'Так',
-                      okButtonProps: { danger: true },
-                      cancelText: 'Ні',
-                      onOk: () => handleDeleteRow(row),
-                    });
-                  },
-                },
-              ];
-              return (
-                <Dropdown trigger={['click']} menu={{ items }} placement="bottomRight">
-                  <Button type="text" icon={<MoreOutlined />} aria-label="Дії" />
-                </Dropdown>
-              );
-            },
-          } as ColumnsType<FinancialEntry>[number],
+            render: (_: unknown, row: FinancialEntry) => (
+              <Space size={0}>
+                <Tooltip title="Редагувати">
+                  <Button
+                    type="text"
+                    icon={<EditOutlined />}
+                    onClick={() => void handleEditRow(row)}
+                  />
+                </Tooltip>
+                <Popconfirm
+                  title="Видалити запис?"
+                  okText="Так"
+                  cancelText="Ні"
+                  onConfirm={() => handleDeleteRow(row)}
+                >
+                  <Tooltip title="Видалити">
+                    <Button type="text" danger icon={<DeleteOutlined />} />
+                  </Tooltip>
+                </Popconfirm>
+              </Space>
+            ),
+          },
         ]
       : []),
   ];

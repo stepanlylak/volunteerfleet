@@ -89,15 +89,17 @@ function FinancialEntryCard({
           <Typography.Text>{row.donor.name}</Typography.Text>
         )}
         {isExpense && (
-          <Badge count={row.documentCount} size="small">
-            <Button
-              type="text"
-              icon={<PaperClipOutlined />}
-              disabled={row.documentCount === 0}
-              onClick={() => onShowDocuments(row)}
-              aria-label="Документи"
-            />
-          </Badge>
+          <span className="fin-card__meta-doc">
+            <Badge count={row.documentCount} size="small">
+              <Button
+                type="text"
+                icon={<PaperClipOutlined />}
+                disabled={row.documentCount === 0}
+                onClick={() => onShowDocuments(row)}
+                aria-label="Документи"
+              />
+            </Badge>
+          </span>
         )}
       </div>
       {description ? (

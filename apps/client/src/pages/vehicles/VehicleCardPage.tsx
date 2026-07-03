@@ -24,6 +24,7 @@ import {
   RollbackOutlined,
 } from '@ant-design/icons';
 import {
+  Badge,
   Button,
   Col,
   Divider,
@@ -1085,14 +1086,33 @@ export function VehicleCardPage() {
                           title: 'Деталі',
                           key: 'details',
                           render: (_: unknown, row: FinancialEntry) => {
-                            const isExpense = row.type === 'expense';
-                            const count = isExpense
-                              ? (row as ExpenseFinancialEntry).documentCount
-                              : 0;
+                            if (row.type === 'expense') {
+                              return <Tag>{row.category.name}</Tag>;
+                            }
+                            return row.donor.name;
+                          },
+                        },
+                        {
+                          title: 'Опис',
+                          dataIndex: 'description',
+                          width: 220,
+                          ellipsis: true,
+                          render: renderDescription,
+                        },
+                        {
+                          title: 'Документи',
+                          key: 'documents',
+                          width: 90,
+                          align: 'center' as const,
+                          render: (_: unknown, row: FinancialEntry) => {
+                            if (row.type !== 'expense') return null;
+                            const expenseRow = row as ExpenseFinancialEntry;
+                            const count = expenseRow.documentCount;
                             return (
-                              <Space size="small">
-                                {isExpense ? <Tag>{row.category.name}</Tag> : row.donor.name}
-                                {isExpense && (
+                              <Tooltip
+                                title={count > 0 ? 'Переглянути документи' : 'Немає документів'}
+                              >
+                                <Badge count={count} size="small">
                                   <Button
                                     type="text"
                                     icon={<PaperClipOutlined />}
@@ -1103,66 +1123,40 @@ export function VehicleCardPage() {
                                         expenseId: row.id,
                                       })
                                     }
-                                    aria-label="Документи"
                                   />
-                                )}
-                              </Space>
+                                </Badge>
+                              </Tooltip>
                             );
                           },
-                        },
-                        {
-                          title: 'Опис',
-                          dataIndex: 'description',
-                          width: 220,
-                          ellipsis: true,
-                          render: renderDescription,
                         },
                         ...(canMutate
                           ? [
                               {
                                 title: 'Дії',
                                 key: 'actions',
-                                width: 70,
+                                width: 90,
                                 align: 'center' as const,
-                                render: (_: unknown, row: FinancialEntry) => {
-                                  const items: MenuProps['items'] = [
-                                    {
-                                      key: 'edit',
-                                      icon: <EditOutlined />,
-                                      label: 'Редагувати',
-                                      onClick: () => handleEditFinancialEntry(row),
-                                    },
-                                    { type: 'divider' as const },
-                                    {
-                                      key: 'delete',
-                                      icon: <DeleteOutlined />,
-                                      label: 'Видалити',
-                                      danger: true,
-                                      onClick: () => {
-                                        Modal.confirm({
-                                          title: 'Видалити запис?',
-                                          okText: 'Так',
-                                          okButtonProps: { danger: true },
-                                          cancelText: 'Ні',
-                                          onOk: () => handleDeleteFinancialEntry(row),
-                                        });
-                                      },
-                                    },
-                                  ];
-                                  return (
-                                    <Dropdown
-                                      trigger={['click']}
-                                      menu={{ items }}
-                                      placement="bottomRight"
-                                    >
+                                render: (_: unknown, row: FinancialEntry) => (
+                                  <Space size={0}>
+                                    <Tooltip title="Редагувати">
                                       <Button
                                         type="text"
-                                        icon={<MoreOutlined />}
-                                        aria-label="Дії"
+                                        icon={<EditOutlined />}
+                                        onClick={() => handleEditFinancialEntry(row)}
                                       />
-                                    </Dropdown>
-                                  );
-                                },
+                                    </Tooltip>
+                                    <Popconfirm
+                                      title="Видалити запис?"
+                                      okText="Так"
+                                      cancelText="Ні"
+                                      onConfirm={() => handleDeleteFinancialEntry(row)}
+                                    >
+                                      <Tooltip title="Видалити">
+                                        <Button type="text" danger icon={<DeleteOutlined />} />
+                                      </Tooltip>
+                                    </Popconfirm>
+                                  </Space>
+                                ),
                               } as ColumnsType<FinancialEntry>[number],
                             ]
                           : []),

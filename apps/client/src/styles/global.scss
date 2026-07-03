@@ -711,6 +711,10 @@ body {
     flex-wrap: wrap;
     gap: 4px 10px;
   }
+
+  &__meta-doc {
+    margin-left: auto;
+  }
 }
 
 .status-select-dot {
