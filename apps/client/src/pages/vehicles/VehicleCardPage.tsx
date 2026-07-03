@@ -198,6 +198,50 @@ function DocumentMobileCard({
   onOpen: () => void;
 }) {
   const isImage = row.kind === 'upload' && row.mimeType?.startsWith('image/');
+  const actionItems: MenuProps['items'] = [
+    {
+      key: 'open',
+      icon: row.kind === 'upload' ? <DownloadOutlined /> : <LinkOutlined />,
+      label: row.kind === 'upload' ? 'Завантажити' : 'Відкрити посилання',
+      onClick: () => {
+        if (row.kind === 'upload') {
+          window.open(documentsApi.getDownloadUrl(row.id, row.updatedAt), '_blank', 'noopener');
+        } else {
+          window.open(row.url ?? '#', '_blank', 'noopener');
+        }
+      },
+    },
+    ...(canMutate && !row.isGroupChild && row.groupId
+      ? [
+          {
+            key: 'edit',
+            icon: <EditOutlined />,
+            label: 'Редагувати групу',
+            onClick: () => onEditGroup(row.groupId!),
+          },
+        ]
+      : []),
+    ...(canMutate
+      ? [
+          { type: 'divider' as const },
+          {
+            key: 'delete',
+            icon: <DeleteOutlined />,
+            label: 'Видалити',
+            danger: true,
+            onClick: () => {
+              Modal.confirm({
+                title: 'Видалити документ?',
+                okText: 'Так',
+                okButtonProps: { danger: true },
+                cancelText: 'Ні',
+                onOk: () => void onDeleteDocument(row.id),
+              });
+            },
+          },
+        ]
+      : []),
+  ];
   return (
     <div
       className={`doc-card${isChild ? ' doc-card--child' : ''}`}
@@ -223,6 +267,19 @@ function DocumentMobileCard({
         <Typography.Paragraph className="doc-card__name" ellipsis={{ rows: 2 }}>
           {row.name}
         </Typography.Paragraph>
+        <Dropdown
+          className="doc-card__menu"
+          trigger={['click']}
+          menu={{ items: actionItems }}
+          placement="bottomRight"
+        >
+          <Button
+            type="text"
+            icon={<MoreOutlined />}
+            aria-label="Дії з документом"
+            onClick={(e) => e.stopPropagation()}
+          />
+        </Dropdown>
       </div>
       <div className="doc-card__meta">
         <Tag color={row.kind === 'upload' ? 'blue' : 'green'} style={{ marginInlineEnd: 0 }}>
@@ -231,45 +288,6 @@ function DocumentMobileCard({
         {row.sizeBytes ? <span>{(row.sizeBytes / 1024).toFixed(0)} KB</span> : null}
         <span>{formatDate(row.createdAt)}</span>
         <span className="doc-card__author">{row.createdBy.fullName}</span>
-      </div>
-      <div className="doc-card__actions" onClick={(e) => e.stopPropagation()}>
-        {row.kind === 'upload' ? (
-          <Button
-            type="text"
-            icon={<DownloadOutlined />}
-            href={documentsApi.getDownloadUrl(row.id, row.updatedAt)}
-            target="_blank"
-            rel="noopener noreferrer"
-            aria-label="Завантажити"
-          />
-        ) : (
-          <Button
-            type="text"
-            icon={<LinkOutlined />}
-            onClick={() => window.open(row.url ?? '#', '_blank')}
-            aria-label="Відкрити посилання"
-          />
-        )}
-        {canMutate && (
-          <>
-            {!row.isGroupChild && row.groupId && (
-              <Button
-                type="text"
-                icon={<EditOutlined />}
-                onClick={() => onEditGroup(row.groupId!)}
-                aria-label="Редагувати документ"
-              />
-            )}
-            <Popconfirm
-              title="Видалити документ?"
-              okText="Так"
-              cancelText="Ні"
-              onConfirm={() => void onDeleteDocument(row.id)}
-            >
-              <Button type="text" danger icon={<DeleteOutlined />} aria-label="Видалити" />
-            </Popconfirm>
-          </>
-        )}
       </div>
     </div>
   );
@@ -314,6 +332,32 @@ function DocumentsMobileList({
           );
         }
         const expanded = expandedGroups.includes(row.groupId);
+        const groupActionItems: MenuProps['items'] = canMutate
+          ? [
+              {
+                key: 'edit',
+                icon: <EditOutlined />,
+                label: 'Редагувати',
+                onClick: () => onEditGroup(row.groupId),
+              },
+              { type: 'divider' as const },
+              {
+                key: 'delete',
+                icon: <DeleteOutlined />,
+                label: 'Видалити',
+                danger: true,
+                onClick: () => {
+                  Modal.confirm({
+                    title: 'Видалити цей документ (групу файлів)?',
+                    okText: 'Так',
+                    okButtonProps: { danger: true },
+                    cancelText: 'Ні',
+                    onOk: () => void onDeleteGroup(row.groupId),
+                  });
+                },
+              },
+            ]
+          : [];
         return (
           <div key={row.key} className="doc-cards__group">
             <div
@@ -327,33 +371,30 @@ function DocumentsMobileList({
               }}
             >
               <div className="doc-card__head">
+                <DownOutlined
+                  className={`doc-card__chevron${expanded ? ' doc-card__chevron--open' : ''}`}
+                />
                 <FileTextOutlined className="doc-card__icon" />
                 <Typography.Paragraph className="doc-card__name" ellipsis={{ rows: 2 }}>
                   {row.name}
                 </Typography.Paragraph>
                 <Tag style={{ marginInlineEnd: 0 }}>{row.count} файл.</Tag>
-                <DownOutlined
-                  className={`doc-card__chevron${expanded ? ' doc-card__chevron--open' : ''}`}
-                />
-              </div>
-              {canMutate && (
-                <div className="doc-card__actions" onClick={(e) => e.stopPropagation()}>
-                  <Button
-                    type="text"
-                    icon={<EditOutlined />}
-                    onClick={() => onEditGroup(row.groupId)}
-                    aria-label="Редагувати документ"
-                  />
-                  <Popconfirm
-                    title="Видалити цей документ (групу файлів)?"
-                    okText="Так"
-                    cancelText="Ні"
-                    onConfirm={() => void onDeleteGroup(row.groupId)}
+                {canMutate && (
+                  <Dropdown
+                    className="doc-card__menu"
+                    trigger={['click']}
+                    menu={{ items: groupActionItems }}
+                    placement="bottomRight"
                   >
-                    <Button type="text" danger icon={<DeleteOutlined />} aria-label="Видалити" />
-                  </Popconfirm>
-                </div>
-              )}
+                    <Button
+                      type="text"
+                      icon={<MoreOutlined />}
+                      aria-label="Дії з групою"
+                      onClick={(e) => e.stopPropagation()}
+                    />
+                  </Dropdown>
+                )}
+              </div>
             </div>
             {expanded &&
               row.children.map((child, index) => (

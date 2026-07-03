@@ -652,6 +652,11 @@ body {
     }
   }
 
+  &__menu {
+    margin-left: auto;
+    flex-shrink: 0;
+  }
+
   &__meta {
     display: flex;
     align-items: center;
@@ -665,15 +670,6 @@ body {
     overflow: hidden;
     text-overflow: ellipsis;
     white-space: nowrap;
-  }
-
-  &__actions {
-    display: flex;
-    align-items: center;
-    justify-content: flex-end;
-    gap: 4px;
-    padding-top: 6px;
-    border-top: 1px solid $vf-border;
   }
 }
 
