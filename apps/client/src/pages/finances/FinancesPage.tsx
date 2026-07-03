@@ -30,7 +30,6 @@ import type { Dayjs } from 'dayjs';
 import type {
   Currency,
   FinancialEntry,
-  ExpenseFinancialEntry,
   FinancialCategory,
   ExpenseResponse,
   DonationResponse,
@@ -75,14 +74,15 @@ function renderDescription(value: string | null) {
   );
 }
 
-interface ExpenseDocsModalProps {
+interface EntryDocsModalProps {
   vehicleId: string;
-  expenseId: string;
+  expenseId?: string;
+  donationId?: string;
   onClose: () => void;
 }
 
-function ExpenseDocsModal({ vehicleId, expenseId, onClose }: ExpenseDocsModalProps) {
-  const { data } = useVehicleDocuments(vehicleId, { expenseId, pageSize: 100 });
+function EntryDocsModal({ vehicleId, expenseId, donationId, onClose }: EntryDocsModalProps) {
+  const { data } = useVehicleDocuments(vehicleId, { expenseId, donationId, pageSize: 100 });
   const documentIds = (data?.items ?? []).map((d) => d.id);
   return (
     <DocumentDetailsModal
@@ -110,9 +110,10 @@ export function FinancesPage() {
   const [donationModalOpen, setDonationModalOpen] = useState(false);
   const [editingExpense, setEditingExpense] = useState<ExpenseResponse | undefined>(undefined);
   const [editingDonation, setEditingDonation] = useState<DonationResponse | undefined>(undefined);
-  const [docModalExpense, setDocModalExpense] = useState<{
+  const [docModalEntry, setDocModalEntry] = useState<{
     vehicleId: string;
-    expenseId: string;
+    expenseId?: string;
+    donationId?: string;
   } | null>(null);
 
   const { data, isLoading } = useFinancialEntries(params);
@@ -161,6 +162,13 @@ export function FinancesPage() {
     }
   };
 
+  const handleShowEntryDocuments = (row: FinancialEntry) => {
+    setDocModalEntry({
+      vehicleId: row.vehicle.id,
+      ...(row.type === 'expense' ? { expenseId: row.id } : { donationId: row.id }),
+    });
+  };
+
   const columns: ColumnsType<FinancialEntry> = [
     {
       title: 'Дата',
@@ -204,12 +212,12 @@ export function FinancesPage() {
     {
       title: 'Деталі',
       key: 'details',
-      render: (_: unknown, row: FinancialEntry) => {
-        if (row.type === 'expense') {
-          return <Tag>{row.category.name}</Tag>;
-        }
-        return row.donor.name;
-      },
+      render: (_: unknown, row: FinancialEntry) => (
+        <Space size={4} wrap>
+          {row.category && <Tag>{row.category.name}</Tag>}
+          {row.type === 'donation' && row.donor.name}
+        </Space>
+      ),
     },
     {
       title: 'Опис',
@@ -221,25 +229,20 @@ export function FinancesPage() {
     {
       title: 'Документи',
       key: 'documents',
-      width: 90,
+      width: 110,
       align: 'center',
-      render: (_: unknown, row: FinancialEntry) => {
-        if (row.type !== 'expense') return null;
-        const expenseRow = row as ExpenseFinancialEntry;
-        const count = expenseRow.documentCount;
-        return (
-          <Tooltip title={count > 0 ? 'Переглянути документи' : 'Немає документів'}>
-            <Badge count={count} size="small">
-              <Button
-                type="text"
-                icon={<PaperClipOutlined />}
-                disabled={count === 0}
-                onClick={() => setDocModalExpense({ vehicleId: row.vehicle.id, expenseId: row.id })}
-              />
-            </Badge>
-          </Tooltip>
-        );
-      },
+      render: (_: unknown, row: FinancialEntry) => (
+        <Tooltip title={row.documentCount > 0 ? 'Переглянути документи' : 'Немає документів'}>
+          <Badge count={row.documentCount} size="small">
+            <Button
+              type="text"
+              icon={<PaperClipOutlined />}
+              disabled={row.documentCount === 0}
+              onClick={() => handleShowEntryDocuments(row)}
+            />
+          </Badge>
+        </Tooltip>
+      ),
     },
     ...(canMutate
       ? [
@@ -451,21 +454,21 @@ export function FinancesPage() {
 
       {/* KPI summary */}
       <Row gutter={isMobile ? 12 : 24}>
-        <Col xs={8} sm={8}>
+        <Col span={isMobile ? 8 : undefined}>
           <Statistic
             title="Витрати"
             value={summary ? formatCurrency(summary.expensesUahMinor, 'UAH') : '—'}
             valueStyle={{ color: '#cf1322', ...(isMobile ? { fontSize: 15 } : {}) }}
           />
         </Col>
-        <Col xs={8} sm={8}>
+        <Col span={isMobile ? 8 : undefined}>
           <Statistic
             title="Донати"
             value={summary ? formatCurrency(summary.donationsUahMinor, 'UAH') : '—'}
             valueStyle={{ color: '#389e0d', ...(isMobile ? { fontSize: 15 } : {}) }}
           />
         </Col>
-        <Col xs={8} sm={8}>
+        <Col span={isMobile ? 8 : undefined}>
           <Statistic
             title="Баланс"
             value={summary ? formatCurrency(summary.balanceUahMinor, 'UAH') : '—'}
@@ -506,9 +509,7 @@ export function FinancesPage() {
             showVehicle
             onEdit={(row) => void handleEditRow(row)}
             onDelete={handleDeleteRow}
-            onShowDocuments={(row) =>
-              setDocModalExpense({ vehicleId: row.vehicle.id, expenseId: row.id })
-            }
+            onShowDocuments={handleShowEntryDocuments}
           />
           {(data?.total ?? 0) > 0 && (
             <Pagination
@@ -564,11 +565,12 @@ export function FinancesPage() {
         }}
       />
 
-      {docModalExpense && (
-        <ExpenseDocsModal
-          vehicleId={docModalExpense.vehicleId}
-          expenseId={docModalExpense.expenseId}
-          onClose={() => setDocModalExpense(null)}
+      {docModalEntry && (
+        <EntryDocsModal
+          vehicleId={docModalEntry.vehicleId}
+          expenseId={docModalEntry.expenseId}
+          donationId={docModalEntry.donationId}
+          onClose={() => setDocModalEntry(null)}
         />
       )}
     </Space>

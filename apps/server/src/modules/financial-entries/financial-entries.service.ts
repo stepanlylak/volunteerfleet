@@ -240,7 +240,12 @@ export class FinancialEntriesService {
         dn.name AS donor_name,
         d.description,
         d.created_at,
-        0::int AS document_count
+        (
+          SELECT count(${documents.id})::int
+          FROM ${documents}
+          WHERE ${documents.groupId} = d.document_group_id
+            AND ${documents.deletedAt} IS NULL
+        ) AS document_count
       FROM ${donations} d
       INNER JOIN ${vehicles} v ON v.id = d.vehicle_id AND v.deleted_at IS NULL
       LEFT JOIN financial_categories fc ON fc.id = d.category_id
@@ -384,6 +389,7 @@ export class FinancialEntriesService {
         id: row.donor_id ?? '',
         name: row.donor_name ?? '',
       },
+      documentCount: Number(row.document_count),
     };
   }
 }

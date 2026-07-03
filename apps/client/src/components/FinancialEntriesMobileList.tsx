@@ -2,7 +2,7 @@ import { DeleteOutlined, EditOutlined, MoreOutlined, PaperClipOutlined } from '@
 import { Badge, Button, Dropdown, Empty, Modal, Skeleton, Space, Tag, Typography } from 'antd';
 import type { MenuProps } from 'antd';
 import { Link } from 'react-router-dom';
-import type { ExpenseFinancialEntry, FinancialEntry } from '@volunteerfleet/shared';
+import type { FinancialEntry } from '@volunteerfleet/shared';
 import { formatCurrency, formatDate } from '../utils/format';
 
 interface FinancialEntriesMobileListProps {
@@ -12,7 +12,7 @@ interface FinancialEntriesMobileListProps {
   showVehicle?: boolean;
   onEdit: (row: FinancialEntry) => void;
   onDelete: (row: FinancialEntry) => void;
-  onShowDocuments: (row: ExpenseFinancialEntry) => void;
+  onShowDocuments: (row: FinancialEntry) => void;
 }
 
 function FinancialEntryCard({
@@ -88,19 +88,17 @@ function FinancialEntryCard({
         ) : (
           <Typography.Text>{row.donor.name}</Typography.Text>
         )}
-        {isExpense && (
-          <span className="fin-card__meta-doc">
-            <Badge count={row.documentCount} size="small">
-              <Button
-                type="text"
-                icon={<PaperClipOutlined />}
-                disabled={row.documentCount === 0}
-                onClick={() => onShowDocuments(row)}
-                aria-label="Документи"
-              />
-            </Badge>
-          </span>
-        )}
+        <span className="fin-card__meta-doc">
+          <Badge count={row.documentCount} size="small">
+            <Button
+              type="text"
+              icon={<PaperClipOutlined />}
+              disabled={row.documentCount === 0}
+              onClick={() => onShowDocuments(row)}
+              aria-label="Документи"
+            />
+          </Badge>
+        </span>
       </div>
       {description ? (
         <Typography.Paragraph
