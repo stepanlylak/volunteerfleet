@@ -168,8 +168,8 @@ describe('FinancialEntriesService', () => {
       }
     });
 
-    it('donation without documentCount field', async () => {
-      const donationRow = makeDonationRow();
+    it('donation includes documentCount from DB', async () => {
+      const donationRow = makeDonationRow({ document_count: '3' });
       mockExecute([
         { rows: [{ total: 1 }] },
         { rows: [donationRow] },
@@ -188,8 +188,9 @@ describe('FinancialEntriesService', () => {
       const result = await svc.list({ page: 1, pageSize: 20 }, orgId);
       const item = result.items[0];
       expect(item?.type).toBe('donation');
-      // donations don't have documentCount field
-      expect('documentCount' in (item ?? {})).toBe(false);
+      if (item?.type === 'donation') {
+        expect(item.documentCount).toBe(3);
+      }
     });
 
     it('expense document_count reflects only active documents (value from DB)', async () => {

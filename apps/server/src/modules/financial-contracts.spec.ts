@@ -108,6 +108,18 @@ describe('financial contracts', () => {
         donor: { id, name: 'Donor Name' },
         documentCount: 1,
       }).success,
+    ).toBe(true);
+
+    expect(
+      financialEntrySchema.safeParse({
+        ...financialEntry,
+        type: 'donation',
+        signedAmountMinor: 100_00,
+        signedAmountUahMinor: 412_500,
+        category: null,
+        donor: null,
+        documentCount: 1,
+      }).success,
     ).toBe(false);
   });
 });

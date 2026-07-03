@@ -58,7 +58,6 @@ import type {
   Currency,
   DocumentResponse,
   DonationResponse,
-  ExpenseFinancialEntry,
   ExpenseResponse,
   FinancialEntry,
   VehicleGalleryResponse,
@@ -246,9 +245,13 @@ function DocumentMobileCard({
       label: row.kind === 'upload' ? 'Завантажити' : 'Відкрити посилання',
       onClick: () => {
         if (row.kind === 'upload') {
-          window.open(documentsApi.getDownloadUrl(row.id, row.updatedAt), '_blank', 'noopener');
+          window.open(
+            documentsApi.getDownloadUrl(row.id, row.updatedAt),
+            '_blank',
+            'noopener,noreferrer',
+          );
         } else {
-          window.open(row.url ?? '#', '_blank', 'noopener');
+          window.open(row.url ?? '#', '_blank', 'noopener,noreferrer');
         }
       },
     },
@@ -483,9 +486,10 @@ export function VehicleCardPage() {
   const [activeTab, setActiveTab] = useState('finances');
   const [donationOpen, setDonationOpen] = useState(false);
   const [editingDonation, setEditingDonation] = useState<DonationResponse | undefined>();
-  const [docModalExpense, setDocModalExpense] = useState<{
+  const [docModalEntry, setDocModalEntry] = useState<{
     vehicleId: string;
-    expenseId: string;
+    expenseId?: string;
+    donationId?: string;
   } | null>(null);
   const [documentExpenseIdFilter, setDocumentExpenseIdFilter] = useState<string | null>(null);
   const [previewDocuments, setPreviewDocuments] = useState<DocumentResponse[] | undefined>();
@@ -626,6 +630,37 @@ export function VehicleCardPage() {
       deleteDonation.mutate(row.id, invalidateEntries);
     }
   };
+
+  const handleShowEntryDocuments = (row: FinancialEntry) => {
+    setDocModalEntry({
+      vehicleId: row.vehicle.id,
+      ...(row.type === 'expense' ? { expenseId: row.id } : { donationId: row.id }),
+    });
+  };
+
+  const addEntryButtons = canMutate ? (
+    <Space wrap>
+      <Button
+        type="primary"
+        icon={<PlusOutlined />}
+        onClick={() => {
+          setEditingExpense(undefined);
+          setExpenseOpen(true);
+        }}
+      >
+        Додати витрату
+      </Button>
+      <Button
+        icon={<PlusOutlined />}
+        onClick={() => {
+          setEditingDonation(undefined);
+          setDonationOpen(true);
+        }}
+      >
+        Додати донат
+      </Button>
+    </Space>
+  ) : null;
 
   const handleDeleteDocumentGroup = async (groupId: string) => {
     try {
@@ -973,7 +1008,7 @@ export function VehicleCardPage() {
             label: 'Фінанси',
             children: (
               <Space direction="vertical" size="middle" style={{ width: '100%' }}>
-                <Row gutter={[16, 16]}>
+                <Row gutter={[16, 16]} align="middle">
                   <Col span={isMobile ? 8 : undefined}>
                     <Statistic
                       title="Витрати"
@@ -999,30 +1034,13 @@ export function VehicleCardPage() {
                       }}
                     />
                   </Col>
+                  {!isMobile && addEntryButtons && (
+                    <Col flex="auto" style={{ textAlign: 'right' }}>
+                      {addEntryButtons}
+                    </Col>
+                  )}
                 </Row>
-                {canMutate && (
-                  <Space wrap>
-                    <Button
-                      type="primary"
-                      icon={<PlusOutlined />}
-                      onClick={() => {
-                        setEditingExpense(undefined);
-                        setExpenseOpen(true);
-                      }}
-                    >
-                      Додати витрату
-                    </Button>
-                    <Button
-                      icon={<PlusOutlined />}
-                      onClick={() => {
-                        setEditingDonation(undefined);
-                        setDonationOpen(true);
-                      }}
-                    >
-                      Додати донат
-                    </Button>
-                  </Space>
-                )}
+                {isMobile && addEntryButtons}
                 {isMobile ? (
                   <FinancialEntriesMobileList
                     items={financialItems}
@@ -1030,9 +1048,7 @@ export function VehicleCardPage() {
                     canMutate={canMutate}
                     onEdit={handleEditFinancialEntry}
                     onDelete={handleDeleteFinancialEntry}
-                    onShowDocuments={(row) =>
-                      setDocModalExpense({ vehicleId: row.vehicle.id, expenseId: row.id })
-                    }
+                    onShowDocuments={handleShowEntryDocuments}
                   />
                 ) : (
                   <Table<FinancialEntry>
@@ -1085,12 +1101,12 @@ export function VehicleCardPage() {
                         {
                           title: 'Деталі',
                           key: 'details',
-                          render: (_: unknown, row: FinancialEntry) => {
-                            if (row.type === 'expense') {
-                              return <Tag>{row.category.name}</Tag>;
-                            }
-                            return row.donor.name;
-                          },
+                          render: (_: unknown, row: FinancialEntry) => (
+                            <Space size={4} wrap>
+                              {row.category && <Tag>{row.category.name}</Tag>}
+                              {row.type === 'donation' && row.donor.name}
+                            </Space>
+                          ),
                         },
                         {
                           title: 'Опис',
@@ -1102,32 +1118,24 @@ export function VehicleCardPage() {
                         {
                           title: 'Документи',
                           key: 'documents',
-                          width: 90,
+                          width: 110,
                           align: 'center' as const,
-                          render: (_: unknown, row: FinancialEntry) => {
-                            if (row.type !== 'expense') return null;
-                            const expenseRow = row as ExpenseFinancialEntry;
-                            const count = expenseRow.documentCount;
-                            return (
-                              <Tooltip
-                                title={count > 0 ? 'Переглянути документи' : 'Немає документів'}
-                              >
-                                <Badge count={count} size="small">
-                                  <Button
-                                    type="text"
-                                    icon={<PaperClipOutlined />}
-                                    disabled={count === 0}
-                                    onClick={() =>
-                                      setDocModalExpense({
-                                        vehicleId: row.vehicle.id,
-                                        expenseId: row.id,
-                                      })
-                                    }
-                                  />
-                                </Badge>
-                              </Tooltip>
-                            );
-                          },
+                          render: (_: unknown, row: FinancialEntry) => (
+                            <Tooltip
+                              title={
+                                row.documentCount > 0 ? 'Переглянути документи' : 'Немає документів'
+                              }
+                            >
+                              <Badge count={row.documentCount} size="small">
+                                <Button
+                                  type="text"
+                                  icon={<PaperClipOutlined />}
+                                  disabled={row.documentCount === 0}
+                                  onClick={() => handleShowEntryDocuments(row)}
+                                />
+                              </Badge>
+                            </Tooltip>
+                          ),
                         },
                         ...(canMutate
                           ? [
@@ -1346,7 +1354,7 @@ export function VehicleCardPage() {
                                     icon={<LinkOutlined />}
                                     onClick={(e) => {
                                       e.stopPropagation();
-                                      window.open(r.url ?? '#', '_blank');
+                                      window.open(r.url ?? '#', '_blank', 'noopener,noreferrer');
                                     }}
                                   />
                                 )}
@@ -1509,11 +1517,12 @@ export function VehicleCardPage() {
           setEditingDonation(undefined);
         }}
       />
-      {docModalExpense && (
-        <ExpenseDocsModal
-          vehicleId={docModalExpense.vehicleId}
-          expenseId={docModalExpense.expenseId}
-          onClose={() => setDocModalExpense(null)}
+      {docModalEntry && (
+        <EntryDocsModal
+          vehicleId={docModalEntry.vehicleId}
+          expenseId={docModalEntry.expenseId}
+          donationId={docModalEntry.donationId}
+          onClose={() => setDocModalEntry(null)}
         />
       )}
       <DocumentFormModal open={docOpen} vehicleId={vehicle.id} onClose={() => setDocOpen(false)} />
@@ -1543,14 +1552,15 @@ export function VehicleCardPage() {
   );
 }
 
-interface ExpenseDocsModalProps {
+interface EntryDocsModalProps {
   vehicleId: string;
-  expenseId: string;
+  expenseId?: string;
+  donationId?: string;
   onClose: () => void;
 }
 
-function ExpenseDocsModal({ vehicleId, expenseId, onClose }: ExpenseDocsModalProps) {
-  const { data } = useVehicleDocuments(vehicleId, { expenseId, pageSize: 100 });
+function EntryDocsModal({ vehicleId, expenseId, donationId, onClose }: EntryDocsModalProps) {
+  const { data } = useVehicleDocuments(vehicleId, { expenseId, donationId, pageSize: 100 });
   const documents = data?.items ?? [];
   return (
     <DocumentDetailsModal open={documents.length > 0} documents={documents} onClose={onClose} />

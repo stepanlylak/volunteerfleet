@@ -43,6 +43,7 @@ export const donationFinancialEntrySchema = z
     signedAmountUahMinor: signedDonationAmountSchema,
     category: financialCategorySummarySchema.nullable(),
     donor: donorSummarySchema,
+    documentCount: z.number().int().min(0),
   })
   .strict();
 export type DonationFinancialEntry = z.infer<typeof donationFinancialEntrySchema>;

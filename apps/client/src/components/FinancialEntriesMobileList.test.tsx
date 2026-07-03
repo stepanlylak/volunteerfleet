@@ -42,6 +42,7 @@ const donationEntry: DonationFinancialEntry = {
   vehicle,
   category: null,
   donor: { id: 'donor-1', name: 'Фонд Добра' },
+  documentCount: 1,
   description: null,
   createdAt: '2026-06-16T10:00:00Z',
 };
@@ -95,8 +96,12 @@ describe('FinancialEntriesMobileList', () => {
     fireEvent.click(screen.getByRole('menuitem', { name: /Редагувати/ }));
     expect(handlers.onEdit).toHaveBeenCalledWith(expenseEntry);
 
-    fireEvent.click(screen.getByRole('button', { name: 'Документи' }));
+    const documentButtons = screen.getAllByRole('button', { name: 'Документи' });
+    fireEvent.click(documentButtons[0]!);
     expect(handlers.onShowDocuments).toHaveBeenCalledWith(expenseEntry);
+
+    fireEvent.click(documentButtons[1]!);
+    expect(handlers.onShowDocuments).toHaveBeenCalledWith(donationEntry);
   });
 
   it('invokes delete callback from the dropdown menu', async () => {
@@ -121,8 +126,8 @@ describe('FinancialEntriesMobileList', () => {
     renderList({ canMutate: false });
 
     expect(screen.queryByRole('button', { name: 'Дії' })).not.toBeInTheDocument();
-    // Documents button remains available for expenses
-    expect(screen.getByRole('button', { name: 'Документи' })).toBeInTheDocument();
+    // Documents buttons remain available for viewers on both entry types
+    expect(screen.getAllByRole('button', { name: 'Документи' })).toHaveLength(2);
   });
 
   it('shows an empty state when there are no entries', () => {
