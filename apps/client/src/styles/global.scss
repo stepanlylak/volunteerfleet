@@ -422,44 +422,6 @@ body {
   }
 }
 
-// ---------- Organization members mobile cards ----------
-
-.member-cards {
-  display: flex;
-  flex-direction: column;
-  gap: 10px;
-}
-
-.member-card {
-  display: flex;
-  flex-direction: column;
-  gap: 10px;
-  padding: 12px;
-  border: 1px solid $vf-border;
-  border-radius: 12px;
-  background: #fff;
-
-  &__info {
-    display: flex;
-    flex-direction: column;
-    gap: 2px;
-    min-width: 0;
-
-    .ant-typography {
-      overflow: hidden;
-      text-overflow: ellipsis;
-      white-space: nowrap;
-    }
-  }
-
-  &__controls {
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    gap: 8px;
-  }
-}
-
 // ---------- Report page (mobile containment) ----------
 
 @media (max-width: 767.98px) {
