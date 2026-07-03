@@ -121,7 +121,7 @@ export function StatusHistoryTimeline({
           <SummaryStat value={formatDays(daysInRegistry)} label="у реєстрі" />
           <SummaryStat
             value={dayjs(current.changedAt).format('DD.MM.YYYY')}
-            label="остання зміна"
+            label="ост. зміна"
           />
         </div>
       </div>
