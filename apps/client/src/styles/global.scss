@@ -673,6 +673,13 @@ body {
   }
 }
 
+.doc-table-row--child {
+  .ant-table-cell {
+    padding-left: 40px;
+    background: #fcfcfd;
+  }
+}
+
 // ---------- Financial entries mobile cards ----------
 
 .fin-cards {
