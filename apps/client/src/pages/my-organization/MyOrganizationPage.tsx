@@ -2,15 +2,14 @@ import { useState } from 'react';
 import { DeleteOutlined, EditOutlined, UserAddOutlined } from '@ant-design/icons';
 import {
   Button,
-  Card,
-  Col,
   Descriptions,
+  Divider,
   Form,
   Input,
   Modal,
   Popconfirm,
-  Row,
   Select,
+  Skeleton,
   Space,
   Table,
   Typography,
@@ -167,18 +166,20 @@ export function MyOrganizationPage() {
         </Typography.Title>
       </Space>
 
-      <Row gutter={[24, 24]}>
-        <Col span={24}>
-          <Card
-            title="Інформація про організацію"
-            extra={
-              <Button icon={<EditOutlined />} onClick={openEditOrgModal}>
-                Редагувати
-              </Button>
-            }
-            loading={isFetchingOrg}
-          >
-            {org && (
+      <Space direction="vertical" size="large" style={{ width: '100%' }}>
+        <Space direction="vertical" size="middle" style={{ width: '100%' }}>
+          <Space wrap align="center" style={{ justifyContent: 'space-between', width: '100%' }}>
+            <Typography.Title level={4} style={{ margin: 0 }}>
+              Інформація про організацію
+            </Typography.Title>
+            <Button icon={<EditOutlined />} onClick={openEditOrgModal}>
+              Редагувати
+            </Button>
+          </Space>
+          {isFetchingOrg ? (
+            <Skeleton active />
+          ) : (
+            org && (
               <Descriptions column={1}>
                 <Descriptions.Item label="Назва">{org.name}</Descriptions.Item>
                 <Descriptions.Item label="Опис">{org.description || '—'}</Descriptions.Item>
@@ -186,34 +187,35 @@ export function MyOrganizationPage() {
                   {org.isActive ? 'Активна' : 'Неактивна'}
                 </Descriptions.Item>
               </Descriptions>
-            )}
-          </Card>
-        </Col>
+            )
+          )}
+        </Space>
 
-        <Col span={24}>
-          <Card
-            title="Учасники"
-            extra={
-              <Button
-                type="primary"
-                icon={<UserAddOutlined />}
-                onClick={() => setAddMemberModalOpen(true)}
-              >
-                Додати учасника
-              </Button>
-            }
-          >
-            <Table
-              rowKey="id"
-              loading={isFetchingOrg}
-              columns={columns}
-              dataSource={members}
-              scroll={{ x: 'max-content' }}
-              pagination={false}
-            />
-          </Card>
-        </Col>
-      </Row>
+        <Divider />
+
+        <Space direction="vertical" size="middle" style={{ width: '100%' }}>
+          <Space wrap align="center" style={{ justifyContent: 'space-between', width: '100%' }}>
+            <Typography.Title level={4} style={{ margin: 0 }}>
+              Учасники
+            </Typography.Title>
+            <Button
+              type="primary"
+              icon={<UserAddOutlined />}
+              onClick={() => setAddMemberModalOpen(true)}
+            >
+              Додати учасника
+            </Button>
+          </Space>
+          <Table
+            rowKey="id"
+            loading={isFetchingOrg}
+            columns={columns}
+            dataSource={members}
+            scroll={{ x: 'max-content' }}
+            pagination={false}
+          />
+        </Space>
+      </Space>
 
       {/* Edit Organization Modal */}
       <Modal
