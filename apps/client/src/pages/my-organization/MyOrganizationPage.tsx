@@ -30,6 +30,7 @@ import {
   useUpdateMyOrganization,
   useUpdateMyOrganizationMemberRole,
 } from '../../hooks/useMyOrganization';
+import { useIsMobile } from '../../hooks/useIsMobile';
 import { useAuth, useOrgRole } from '../../stores/auth.store';
 import { Navigate } from 'react-router-dom';
 
@@ -40,6 +41,7 @@ type MemberWithUser = OrganizationMemberResponse & {
 export function MyOrganizationPage() {
   const user = useAuth((s) => s.user);
   const orgRole = useOrgRole();
+  const isMobile = useIsMobile();
   const isCoordinator = orgRole === 'coordinator';
 
   const [editOrgModalOpen, setEditOrgModalOpen] = useState(false);
@@ -150,8 +152,9 @@ export function MyOrganizationPage() {
             danger
             icon={<DeleteOutlined />}
             disabled={record.userId === user?.id}
+            aria-label="Видалити учасника"
           >
-            Видалити
+            {!isMobile && 'Видалити'}
           </Button>
         </Popconfirm>
       ),
@@ -172,8 +175,8 @@ export function MyOrganizationPage() {
             <Typography.Title level={4} style={{ margin: 0 }}>
               Інформація про організацію
             </Typography.Title>
-            <Button icon={<EditOutlined />} onClick={openEditOrgModal}>
-              Редагувати
+            <Button icon={<EditOutlined />} onClick={openEditOrgModal} aria-label="Редагувати">
+              {!isMobile && 'Редагувати'}
             </Button>
           </Space>
           {isFetchingOrg ? (
@@ -202,8 +205,9 @@ export function MyOrganizationPage() {
               type="primary"
               icon={<UserAddOutlined />}
               onClick={() => setAddMemberModalOpen(true)}
+              aria-label="Додати учасника"
             >
-              Додати учасника
+              {!isMobile && 'Додати учасника'}
             </Button>
           </Space>
           <Table
