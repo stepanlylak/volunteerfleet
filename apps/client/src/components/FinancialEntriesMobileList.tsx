@@ -1,5 +1,6 @@
-import { DeleteOutlined, EditOutlined, PaperClipOutlined } from '@ant-design/icons';
-import { Badge, Button, Empty, Popconfirm, Skeleton, Space, Tag, Typography } from 'antd';
+import { DeleteOutlined, EditOutlined, MoreOutlined, PaperClipOutlined } from '@ant-design/icons';
+import { Badge, Button, Dropdown, Empty, Modal, Skeleton, Space, Tag, Typography } from 'antd';
+import type { MenuProps } from 'antd';
 import { Link } from 'react-router-dom';
 import type { ExpenseFinancialEntry, FinancialEntry } from '@volunteerfleet/shared';
 import { formatCurrency, formatDate } from '../utils/format';
@@ -26,6 +27,33 @@ function FinancialEntryCard({
   const amountColor = isExpense ? '#cf1322' : '#389e0d';
   const description = row.description?.trim();
 
+  const actionItems: MenuProps['items'] = canMutate
+    ? [
+        {
+          key: 'edit',
+          icon: <EditOutlined />,
+          label: 'Редагувати',
+          onClick: () => onEdit(row),
+        },
+        { type: 'divider' as const },
+        {
+          key: 'delete',
+          icon: <DeleteOutlined />,
+          label: 'Видалити',
+          danger: true,
+          onClick: () => {
+            Modal.confirm({
+              title: 'Видалити запис?',
+              okText: 'Так',
+              okButtonProps: { danger: true },
+              cancelText: 'Ні',
+              onOk: () => onDelete(row),
+            });
+          },
+        },
+      ]
+    : [];
+
   return (
     <div className="fin-card">
       <div className="fin-card__head">
@@ -35,16 +63,23 @@ function FinancialEntryCard({
           </Typography.Text>
           {isExpense ? <Tag color="red">Витрата</Tag> : <Tag color="green">Донат</Tag>}
         </Space>
-        <div className="fin-card__amount">
-          <span style={{ color: amountColor, fontWeight: 600 }}>
-            {formatCurrency(row.amountMinor, row.currency)}
-          </span>
-          {row.currency !== 'UAH' && (
-            <Typography.Text type="secondary" style={{ fontSize: 12 }}>
-              ≈ {formatCurrency(row.amountUahMinor, 'UAH')}
-            </Typography.Text>
+        <Space align="center">
+          <div className="fin-card__amount">
+            <span style={{ color: amountColor, fontWeight: 600 }}>
+              {formatCurrency(row.amountMinor, row.currency)}
+            </span>
+            {row.currency !== 'UAH' && (
+              <Typography.Text type="secondary" style={{ fontSize: 12 }}>
+                ≈ {formatCurrency(row.amountUahMinor, 'UAH')}
+              </Typography.Text>
+            )}
+          </div>
+          {canMutate && (
+            <Dropdown trigger={['click']} menu={{ items: actionItems }} placement="bottomRight">
+              <Button type="text" icon={<MoreOutlined />} aria-label="Дії" />
+            </Dropdown>
           )}
-        </div>
+        </Space>
       </div>
       <div className="fin-card__meta">
         {showVehicle && <Link to={`/vehicles/${row.vehicle.id}`}>{row.vehicle.identifier}</Link>}
@@ -52,6 +87,17 @@ function FinancialEntryCard({
           <Tag style={{ marginInlineEnd: 0 }}>{row.category.name}</Tag>
         ) : (
           <Typography.Text>{row.donor.name}</Typography.Text>
+        )}
+        {isExpense && (
+          <Badge count={row.documentCount} size="small">
+            <Button
+              type="text"
+              icon={<PaperClipOutlined />}
+              disabled={row.documentCount === 0}
+              onClick={() => onShowDocuments(row)}
+              aria-label="Документи"
+            />
+          </Badge>
         )}
       </div>
       {description ? (
@@ -63,39 +109,6 @@ function FinancialEntryCard({
           {description}
         </Typography.Paragraph>
       ) : null}
-      {(isExpense || canMutate) && (
-        <div className="fin-card__actions">
-          {isExpense && (
-            <Badge count={row.documentCount} size="small">
-              <Button
-                type="text"
-                icon={<PaperClipOutlined />}
-                disabled={row.documentCount === 0}
-                onClick={() => onShowDocuments(row)}
-                aria-label="Документи"
-              />
-            </Badge>
-          )}
-          {canMutate && (
-            <>
-              <Button
-                type="text"
-                icon={<EditOutlined />}
-                onClick={() => onEdit(row)}
-                aria-label="Редагувати"
-              />
-              <Popconfirm
-                title="Видалити запис?"
-                okText="Так"
-                cancelText="Ні"
-                onConfirm={() => onDelete(row)}
-              >
-                <Button type="text" danger icon={<DeleteOutlined />} aria-label="Видалити" />
-              </Popconfirm>
-            </>
-          )}
-        </div>
-      )}
     </div>
   );
 }
