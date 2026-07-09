@@ -23,6 +23,7 @@ yarn-error.log*
 .env
 .env.*
 !.env.example
+!apps/e2e/.env.e2e.example
 
 # Production runtime data / backups (created in each deploy/<env> directory)
 /data/

@@ -15,8 +15,10 @@
     "test": "vitest run",
     "db:generate": "NODE_OPTIONS='--import tsx' drizzle-kit generate",
     "db:ensure": "tsx src/scripts/ensure-database.ts",
+    "db:reset:e2e": "tsx src/scripts/reset-e2e-database.ts",
     "db:migrate": "drizzle-kit migrate",
-    "db:seed": "tsx src/scripts/seed.ts"
+    "db:seed": "tsx src/scripts/seed.ts",
+    "s3:ensure-bucket": "tsx src/scripts/ensure-s3-bucket.ts"
   },
   "dependencies": {
     "@aws-sdk/client-s3": "^3.1051.0",
