@@ -2,7 +2,8 @@ import { z } from 'zod';
 import { nonEmptyString, uuidSchema } from './common.js';
 import { pageQuerySchema, pageResultSchema } from './pagination.js';
 
-export const documentKindSchema = z.enum(['upload', 'link']);
+export const documentKindSchema = z.enum(['upload', 'link', 'template']);
+export type DocumentKind = z.infer<typeof documentKindSchema>;
 
 const attachmentFields = {
   vehicleId: uuidSchema.optional().nullable(),
@@ -44,6 +45,41 @@ export const documentLinkCreateSchema = z
   .superRefine(requireAttachment);
 export type DocumentLinkCreate = z.infer<typeof documentLinkCreateSchema>;
 
+export const TEMPLATE_DOCUMENT_FIELD_VALUES_MAX_LENGTH = 64 * 1024;
+
+// Values are not validated (all fields are optional); only the shape and the serialized length are checked.
+export const templateDocumentFieldValuesSchema = z
+  .object({
+    vehicle: z.record(z.string(), z.unknown()),
+    custom: z.record(z.string(), z.unknown()),
+  })
+  .strict()
+  .refine((value) => JSON.stringify(value).length <= TEMPLATE_DOCUMENT_FIELD_VALUES_MAX_LENGTH, {
+    message: 'Field values are too large',
+  });
+export type TemplateDocumentFieldValues = z.infer<typeof templateDocumentFieldValuesSchema>;
+
+export const templateDocumentCreateSchema = z
+  .object({
+    name: nonEmptyString.max(255),
+    templateVersionId: uuidSchema,
+    fieldValues: templateDocumentFieldValuesSchema,
+    ...attachmentFields,
+  })
+  .superRefine(requireAttachment);
+export type TemplateDocumentCreate = z.infer<typeof templateDocumentCreateSchema>;
+
+export const templateDocumentUpdateSchema = z
+  .object({
+    name: nonEmptyString.max(255).optional(),
+    templateVersionId: uuidSchema.optional(),
+    fieldValues: templateDocumentFieldValuesSchema.optional(),
+  })
+  .refine((value) => Object.keys(value).length > 0, {
+    message: 'At least one field is required',
+  });
+export type TemplateDocumentUpdate = z.infer<typeof templateDocumentUpdateSchema>;
+
 export const documentUpdateSchema = z
   .object({
     name: nonEmptyString.max(255).optional(),
@@ -78,6 +114,14 @@ export const documentGroupSummarySchema = z.object({
 });
 export type DocumentGroupSummary = z.infer<typeof documentGroupSummarySchema>;
 
+export const documentTemplateVersionInfoSchema = z.object({
+  id: uuidSchema,
+  version: z.number().int(),
+  templateId: uuidSchema,
+  templateName: z.string(),
+});
+export type DocumentTemplateVersionInfo = z.infer<typeof documentTemplateVersionInfoSchema>;
+
 export const documentResponseSchema = z.object({
   id: uuidSchema,
   name: z.string(),
@@ -90,6 +134,9 @@ export const documentResponseSchema = z.object({
   vehicle: documentVehicleSummarySchema.optional().nullable(),
   groupId: uuidSchema.nullable(),
   group: documentGroupSummarySchema.optional().nullable(),
+  templateVersionId: uuidSchema.optional().nullable(),
+  templateVersion: documentTemplateVersionInfoSchema.optional().nullable(),
+  fieldValues: templateDocumentFieldValuesSchema.optional().nullable(),
   createdBy: documentUserInfoSchema,
   updatedBy: documentUserInfoSchema,
   createdAt: z.string(),

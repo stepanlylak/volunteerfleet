@@ -21,13 +21,14 @@ import {
   message,
 } from 'antd';
 import type { RcFile } from 'antd/es/upload';
+import type { DocumentKind } from '@volunteerfleet/shared';
 import type { Dispatch, SetStateAction } from 'react';
 import { useState } from 'react';
 
 export interface FileAttachmentExistingItem {
   id: string;
   name: string;
-  kind?: 'upload' | 'link';
+  kind?: DocumentKind;
   fileCount?: number;
   mimeType?: string | null;
   sizeBytes?: number | null;
