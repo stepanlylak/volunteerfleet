@@ -19,6 +19,8 @@ async function bootstrap() {
   const config = app.get(ConfigService<Env, true>);
 
   app.setGlobalPrefix('api/v1');
+  // Document template bodies may embed base64 images (up to 1,000,000 chars, see shared schema).
+  app.useBodyParser('json', { limit: '2mb' });
 
   // CSP is configured to allow Ant Design inline styles and Vite inline scripts.
   // Document/photo URLs from object storage are now proxied through the app.
