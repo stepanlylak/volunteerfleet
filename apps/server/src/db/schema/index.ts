@@ -12,5 +12,7 @@ export * from './vehicle-status-history.js';
 export * from './vehicle-alerts-view.js';
 export * from './expenses.js';
 export * from './document-groups.js';
+export * from './document-templates.js';
+export * from './document-template-versions.js';
 export * from './documents.js';
 export * from './relations.js';

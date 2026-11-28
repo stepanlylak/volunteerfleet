@@ -16,7 +16,7 @@ export const userRoleEnum = pgEnum('user_role', ['superuser', 'user']);
 
 export const orgRoleEnum = pgEnum('org_role', ['coordinator', 'volunteer', 'viewer']);
 
-export const documentKindEnum = pgEnum('document_kind', ['upload', 'link']);
+export const documentKindEnum = pgEnum('document_kind', ['upload', 'link', 'template']);
 
 export const vehicleGalleryKindEnum = pgEnum('vehicle_gallery_kind', ['main', 'custom']);
 

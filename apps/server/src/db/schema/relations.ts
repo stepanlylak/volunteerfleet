@@ -8,6 +8,8 @@ import { vehicleStatusHistory } from './vehicle-status-history.js';
 import { expenses } from './expenses.js';
 import { documents } from './documents.js';
 import { documentGroups } from './document-groups.js';
+import { documentTemplates } from './document-templates.js';
+import { documentTemplateVersions } from './document-template-versions.js';
 import { vehicleGalleries } from './vehicle-galleries.js';
 import { vehicleGalleryItems } from './vehicle-gallery-items.js';
 import { donors, organizationDonors } from './donors.js';
@@ -30,6 +32,11 @@ export const usersRelations = relations(users, ({ one, many }) => ({
   deletedDocuments: many(documents, { relationName: 'deletedBy' }),
   createdDocumentGroups: many(documentGroups, { relationName: 'createdBy' }),
   updatedDocumentGroups: many(documentGroups, { relationName: 'updatedBy' }),
+  createdDocumentTemplates: many(documentTemplates, { relationName: 'createdBy' }),
+  updatedDocumentTemplates: many(documentTemplates, { relationName: 'updatedBy' }),
+  deletedDocumentTemplates: many(documentTemplates, { relationName: 'deletedBy' }),
+  createdDocumentTemplateVersions: many(documentTemplateVersions, { relationName: 'createdBy' }),
+  updatedDocumentTemplateVersions: many(documentTemplateVersions, { relationName: 'updatedBy' }),
   createdVehicleGalleries: many(vehicleGalleries, { relationName: 'createdBy' }),
   updatedVehicleGalleries: many(vehicleGalleries, { relationName: 'updatedBy' }),
   deletedVehicleGalleries: many(vehicleGalleries, { relationName: 'deletedBy' }),
@@ -62,6 +69,7 @@ export const organizationsRelations = relations(organizations, ({ one, many }) =
   vehicleGalleryItems: many(vehicleGalleryItems),
   statusHistory: many(vehicleStatusHistory),
   documentGroups: many(documentGroups),
+  documentTemplates: many(documentTemplates),
   donors: many(organizationDonors),
   donations: many(donations),
 }));
@@ -370,6 +378,10 @@ export const documentsRelations = relations(documents, ({ one }) => ({
     fields: [documents.groupId],
     references: [documentGroups.id],
   }),
+  templateVersion: one(documentTemplateVersions, {
+    fields: [documents.templateVersionId],
+    references: [documentTemplateVersions.id],
+  }),
   createdByUser: one(users, {
     fields: [documents.createdBy],
     references: [users.id],
@@ -386,3 +398,47 @@ export const documentsRelations = relations(documents, ({ one }) => ({
     relationName: 'deletedBy',
   }),
 }));
+
+export const documentTemplatesRelations = relations(documentTemplates, ({ one, many }) => ({
+  organization: one(organizations, {
+    fields: [documentTemplates.organizationId],
+    references: [organizations.id],
+  }),
+  versions: many(documentTemplateVersions),
+  createdByUser: one(users, {
+    fields: [documentTemplates.createdBy],
+    references: [users.id],
+    relationName: 'createdBy',
+  }),
+  updatedByUser: one(users, {
+    fields: [documentTemplates.updatedBy],
+    references: [users.id],
+    relationName: 'updatedBy',
+  }),
+  deletedByUser: one(users, {
+    fields: [documentTemplates.deletedBy],
+    references: [users.id],
+    relationName: 'deletedBy',
+  }),
+}));
+
+export const documentTemplateVersionsRelations = relations(
+  documentTemplateVersions,
+  ({ one, many }) => ({
+    template: one(documentTemplates, {
+      fields: [documentTemplateVersions.templateId],
+      references: [documentTemplates.id],
+    }),
+    documents: many(documents),
+    createdByUser: one(users, {
+      fields: [documentTemplateVersions.createdBy],
+      references: [users.id],
+      relationName: 'createdBy',
+    }),
+    updatedByUser: one(users, {
+      fields: [documentTemplateVersions.updatedBy],
+      references: [users.id],
+      relationName: 'updatedBy',
+    }),
+  }),
+);
