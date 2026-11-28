@@ -13,6 +13,7 @@ export * from './donor.js';
 export * from './donation.js';
 export * from './financial-entry.js';
 export * from './document.js';
+export * from './document-template.js';
 export * from './dashboard.js';
 export * from './report.js';
 export * from './public.js';
