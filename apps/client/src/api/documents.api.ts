@@ -4,6 +4,7 @@ import type {
   DocumentResponse,
   DocumentUpdate,
   TemplateDocumentCreate,
+  TemplateDocumentUpdate,
   VehicleDocumentsQuery,
 } from '@volunteerfleet/shared';
 import { http } from './client';
@@ -38,6 +39,11 @@ export const documentsApi = {
 
   async createFromTemplate(payload: TemplateDocumentCreate): Promise<DocumentResponse> {
     const res = await http.post<DocumentResponse>('/documents/template', payload);
+    return res.data;
+  },
+
+  async updateTemplate(id: string, payload: TemplateDocumentUpdate): Promise<DocumentResponse> {
+    const res = await http.patch<DocumentResponse>(`/documents/${id}/template`, payload);
     return res.data;
   },
 

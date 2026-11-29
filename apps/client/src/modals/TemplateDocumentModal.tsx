@@ -20,7 +20,7 @@ import {
   Typography,
   message,
 } from 'antd';
-import type { VehicleResponse } from '@volunteerfleet/shared';
+import type { DocumentResponse, VehicleResponse } from '@volunteerfleet/shared';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
 import {
@@ -28,7 +28,7 @@ import {
   type DocumentRendererHandle,
 } from '../components/templates/DocumentRenderer';
 import { TemplateSchemaForm } from '../components/templates/TemplateSchemaForm';
-import { useCreateTemplateDocument } from '../hooks/useDocuments';
+import { useCreateTemplateDocument, useUpdateTemplateDocument } from '../hooks/useDocuments';
 import {
   useDocumentTemplate,
   useDocumentTemplates,
@@ -50,6 +50,8 @@ import {
 interface TemplateDocumentModalProps {
   open: boolean;
   vehicle: VehicleResponse;
+  // A saved template document to edit; without it the modal creates a new one.
+  document?: DocumentResponse;
   onClose: () => void;
 }
 
@@ -63,7 +65,13 @@ function schemaOf(body: string | undefined): { schema: TemplateSchema; error: st
   return { schema: result.schema, error: result.errors[0]?.message ?? null };
 }
 
-export function TemplateDocumentModal({ open, vehicle, onClose }: TemplateDocumentModalProps) {
+export function TemplateDocumentModal({
+  open,
+  vehicle,
+  document,
+  onClose,
+}: TemplateDocumentModalProps) {
+  const editing = document?.kind === 'template' ? document : undefined;
   const isMobile = useIsMobile();
   const orgRole = useOrgRole();
   const [modal, modalContext] = Modal.useModal();
@@ -83,9 +91,12 @@ export function TemplateDocumentModal({ open, vehicle, onClose }: TemplateDocume
     pageSize: 100,
   });
   const templates = templatesPage?.items ?? [];
-  const { data: template } = useDocumentTemplate(templateId);
+  const { data: template, isError: templateMissing } = useDocumentTemplate(templateId);
   const { data: version } = useDocumentTemplateVersion(templateId, versionId);
   const createDocument = useCreateTemplateDocument(vehicle.id);
+  const updateDocument = useUpdateTemplateDocument();
+  // A deleted template still serves its versions, but its version list is gone.
+  const templateDeleted = !!editing && templateMissing;
 
   const { schema, error: schemaError } = useMemo(() => schemaOf(version?.body), [version?.body]);
 
@@ -107,13 +118,23 @@ export function TemplateDocumentModal({ open, vehicle, onClose }: TemplateDocume
   }, [template, templateId, versionId, nameTouched]);
 
   const reset = () => {
+    setDirty(false);
+    setFullscreen(isMobile);
+    if (editing) {
+      // Values come from the snapshot, not from the current vehicle.
+      setTemplateId(editing.templateVersion?.templateId);
+      setVersionId(editing.templateVersionId ?? undefined);
+      setName(editing.name);
+      setNameTouched(true);
+      setValues(editing.fieldValues ?? { vehicle: {}, custom: {} });
+      appliedVersionId.current = editing.templateVersionId ?? null;
+      return;
+    }
     setTemplateId(undefined);
     setVersionId(undefined);
     setName('');
     setNameTouched(false);
     setValues(null);
-    setDirty(false);
-    setFullscreen(isMobile);
     appliedVersionId.current = null;
   };
 
@@ -158,20 +179,24 @@ export function TemplateDocumentModal({ open, vehicle, onClose }: TemplateDocume
 
   const save = () => {
     if (!canSave) return;
-    createDocument
-      .mutateAsync({
-        name: name.trim(),
-        templateVersionId: version.id,
-        fieldValues: values,
-        vehicleId: vehicle.id,
-      })
-      .then(
-        () => {
-          void message.success('Документ збережено');
-          onClose();
-        },
-        () => void message.error('Не вдалося зберегти документ'),
-      );
+    const request = editing
+      ? updateDocument.mutateAsync({
+          id: editing.id,
+          dto: { name: name.trim(), templateVersionId: version.id, fieldValues: values },
+        })
+      : createDocument.mutateAsync({
+          name: name.trim(),
+          templateVersionId: version.id,
+          fieldValues: values,
+          vehicleId: vehicle.id,
+        });
+    request.then(
+      () => {
+        void message.success('Документ збережено');
+        onClose();
+      },
+      () => void message.error('Не вдалося зберегти документ'),
+    );
   };
 
   const context = useMemo(() => (values ? buildRenderContext(values) : {}), [values]);
@@ -204,7 +229,18 @@ export function TemplateDocumentModal({ open, vehicle, onClose }: TemplateDocume
     <Skeleton active />
   );
 
-  const noTemplates = !templatesLoading && templates.length === 0;
+  const noTemplates = !editing && !templatesLoading && templates.length === 0;
+  const templateOptions = editing
+    ? [{ value: templateId, label: editing.templateVersion?.templateName ?? 'Шаблон' }]
+    : templates.map((t) => ({ value: t.id, label: t.name }));
+  const versionOptions = template
+    ? template.versions.map((v, index) => ({
+        value: v.id,
+        label: index === 0 ? `${v.version} (найсвіжіша)` : String(v.version),
+      }))
+    : editing?.templateVersion
+      ? [{ value: editing.templateVersion.id, label: String(editing.templateVersion.version) }]
+      : [];
 
   const header = (
     <Row gutter={[12, 8]}>
@@ -219,7 +255,8 @@ export function TemplateDocumentModal({ open, vehicle, onClose }: TemplateDocume
           value={templateId}
           onChange={chooseTemplate}
           loading={templatesLoading}
-          options={templates.map((t) => ({ value: t.id, label: t.name }))}
+          disabled={!!editing}
+          options={templateOptions}
         />
       </Col>
       <Col xs={24} md={6}>
@@ -230,10 +267,7 @@ export function TemplateDocumentModal({ open, vehicle, onClose }: TemplateDocume
           disabled={!template}
           value={versionId}
           onChange={chooseVersion}
-          options={(template?.versions ?? []).map((v, index) => ({
-            value: v.id,
-            label: index === 0 ? `${v.version} (найсвіжіша)` : String(v.version),
-          }))}
+          options={versionOptions}
         />
       </Col>
       <Col xs={24} md={10}>
@@ -258,7 +292,7 @@ export function TemplateDocumentModal({ open, vehicle, onClose }: TemplateDocume
   return (
     <Modal
       open={open}
-      title="Створити документ"
+      title={editing ? 'Редагувати документ' : 'Створити документ'}
       onCancel={close}
       maskClosable={false}
       destroyOnClose
@@ -289,7 +323,7 @@ export function TemplateDocumentModal({ open, vehicle, onClose }: TemplateDocume
               icon={<SaveOutlined />}
               onClick={save}
               disabled={!canSave}
-              loading={createDocument.isPending}
+              loading={createDocument.isPending || updateDocument.isPending}
             >
               Зберегти
             </Button>
@@ -311,6 +345,13 @@ export function TemplateDocumentModal({ open, vehicle, onClose }: TemplateDocume
       ) : (
         <Flex vertical gap={12}>
           {header}
+          {templateDeleted && (
+            <Alert
+              type="info"
+              showIcon
+              message="Шаблон цього документа видалено: дані можна редагувати, але версію змінити не можна"
+            />
+          )}
           {schemaError && (
             <Alert
               type="error"

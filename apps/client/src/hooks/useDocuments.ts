@@ -3,6 +3,7 @@ import type {
   DocumentLinkCreate,
   DocumentUpdate,
   TemplateDocumentCreate,
+  TemplateDocumentUpdate,
   VehicleDocumentsQuery,
 } from '@volunteerfleet/shared';
 import { documentsApi } from '../api/documents.api';
@@ -53,6 +54,20 @@ export function useCreateTemplateDocument(vehicleId?: string) {
     onSuccess: () => {
       void queryClient.invalidateQueries({ queryKey: ['documents', 'vehicle', vehicleId] });
       // Template pages show how many documents each version has.
+      void queryClient.invalidateQueries({ queryKey: ['document-templates'] });
+    },
+  });
+}
+
+export function useUpdateTemplateDocument() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: ({ id, dto }: { id: string; dto: TemplateDocumentUpdate }) =>
+      documentsApi.updateTemplate(id, dto),
+    onSuccess: () => {
+      // The document shows up in vehicle lists, groups and by id; template pages count documents per version.
+      void queryClient.invalidateQueries({ queryKey: ['documents'] });
+      void queryClient.invalidateQueries({ queryKey: ['document-groups'] });
       void queryClient.invalidateQueries({ queryKey: ['document-templates'] });
     },
   });

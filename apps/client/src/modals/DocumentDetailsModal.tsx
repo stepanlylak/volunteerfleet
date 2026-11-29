@@ -14,11 +14,12 @@ import {
   FullscreenOutlined,
   FullscreenExitOutlined,
 } from '@ant-design/icons';
-import type { DocumentResponse } from '@volunteerfleet/shared';
+import type { DocumentKind, DocumentResponse } from '@volunteerfleet/shared';
 import { useDocument } from '../hooks/useDocuments';
 import { useIsMobile } from '../hooks/useIsMobile';
 import { documentsApi } from '../api/documents.api';
 import { formatFileSize } from '../utils/format';
+import { TemplateDocumentView } from '../components/templates/TemplateDocumentView';
 
 interface DocumentDetailsModalProps {
   open: boolean;
@@ -27,6 +28,12 @@ interface DocumentDetailsModalProps {
   initialIndex?: number;
   onClose: () => void;
 }
+
+const DOCUMENT_KIND_LABELS: Record<DocumentKind, string> = {
+  upload: 'Файл',
+  link: 'Посилання',
+  template: 'Шаблон',
+};
 
 function formatDate(dateStr: string): string {
   return new Date(dateStr).toLocaleString('uk-UA', {
@@ -72,6 +79,12 @@ function DocumentContent({ doc, isFullscreen }: { doc: DocumentResponse; isFulls
   );
 
   const contentHeight = isFullscreen ? 'calc(100vh - 260px)' : 400;
+
+  if (doc.kind === 'template') {
+    return (
+      <TemplateDocumentView doc={doc} maxHeight={isFullscreen ? 'calc(100vh - 300px)' : 480} />
+    );
+  }
 
   // Link documents - don't embed, show URL + button
   if (doc.kind === 'link') {
@@ -130,9 +143,17 @@ function DocumentInfo({ doc }: { doc: DocumentResponse }) {
       </div>
       <div>
         <Typography.Text type="secondary">Тип: </Typography.Text>
-        <Tag>{doc.kind === 'upload' ? 'Файл' : 'Посилання'}</Tag>
+        <Tag>{DOCUMENT_KIND_LABELS[doc.kind]}</Tag>
         {doc.mimeType && <Tag>{doc.mimeType}</Tag>}
       </div>
+      {doc.templateVersion && (
+        <div>
+          <Typography.Text type="secondary">Шаблон: </Typography.Text>
+          <Typography.Text>
+            {doc.templateVersion.templateName}, версія {doc.templateVersion.version}
+          </Typography.Text>
+        </div>
+      )}
       {doc.sizeBytes != null && (
         <div>
           <Typography.Text type="secondary">Розмір: </Typography.Text>
@@ -179,7 +200,13 @@ export function DocumentDetailsModal({
     return [fetchedDoc];
   }, [documentsProp, fetchedDoc, resolvedIds.length]);
 
-  const doc = documents[currentIndex];
+  const listedDoc = documents[currentIndex];
+  // A template document can be edited from this modal, so it follows the latest saved data
+  // instead of the list snapshot the caller passed in.
+  const { data: refreshedTemplateDoc } = useDocument(
+    documentsProp && listedDoc?.kind === 'template' ? listedDoc.id : undefined,
+  );
+  const doc = refreshedTemplateDoc ?? listedDoc;
   const isLoading = documentsProp ? false : isLoadingFetched;
 
   // Reset index and fullscreen state when modal opens or input changes;
