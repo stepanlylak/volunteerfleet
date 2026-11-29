@@ -1274,6 +1274,10 @@ body {
     flex-direction: column;
     gap: 10px;
     margin: 0;
+  }
+
+  // The rule separates actions from facts; links have no actions, so no rule.
+  &__actions + &__facts {
     padding-top: 16px;
     border-top: 1px solid $vf-border;
   }
@@ -1303,10 +1307,16 @@ body {
     font-weight: 600;
 
     // A long file name is cut with an ellipsis; the full name is in the tooltip.
+    // The type tag follows the name, and the fullscreen toggle is pushed to the right.
     &-name.ant-typography {
-      flex: 1;
+      flex: 0 1 auto;
       min-width: 0;
       font-weight: 600;
+    }
+
+    &-tag {
+      flex: none;
+      margin-inline-end: auto;
     }
 
     // Same size as the close button and centred on it (antd sets the close button 4px above

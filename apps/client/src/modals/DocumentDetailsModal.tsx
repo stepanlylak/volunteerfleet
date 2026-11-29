@@ -290,9 +290,6 @@ export function DocumentDetailsModal({
   const layout = (preview: ReactNode, actions: ReactNode, stageVariant?: 'sheet') => (
     <div className={`doc-viewer${isFullscreen ? ' doc-viewer--fullscreen' : ''}`}>
       <aside className="doc-viewer__aside">
-        <div className="doc-viewer__heading">
-          <Tag color={DOCUMENT_KIND_TAG_COLORS[doc!.kind]}>{DOCUMENT_KIND_LABELS[doc!.kind]}</Tag>
-        </div>
         {actions && <div className="doc-viewer__actions">{actions}</div>}
         <Facts doc={doc!} />
         {hasMultiple && (
@@ -324,6 +321,11 @@ export function DocumentDetailsModal({
           <Typography.Text className="doc-viewer__header-name" ellipsis={{ tooltip: doc?.name }}>
             {doc?.name ?? 'Документ'}
           </Typography.Text>
+          {doc && (
+            <Tag color={DOCUMENT_KIND_TAG_COLORS[doc.kind]} className="doc-viewer__header-tag">
+              {DOCUMENT_KIND_LABELS[doc.kind]}
+            </Tag>
+          )}
           {!isMobile && (
             <Tooltip title={isFullscreen ? 'Вийти з повноекранного режиму' : 'На весь екран'}>
               <Button
