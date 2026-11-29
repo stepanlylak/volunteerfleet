@@ -104,19 +104,6 @@ function Facts({ doc }: { doc: DocumentResponse }) {
 }
 
 function FileActions({ doc }: { doc: DocumentResponse }) {
-  if (doc.kind === 'link') {
-    return (
-      <Button
-        type="primary"
-        icon={<LinkOutlined />}
-        href={doc.url ?? '#'}
-        target="_blank"
-        rel="noopener noreferrer"
-      >
-        Відкрити посилання
-      </Button>
-    );
-  }
   return (
     <>
       <Button
@@ -197,6 +184,15 @@ function FilePreview({
           <Typography.Paragraph type="secondary">
             Документ зберігається на іншому сайті й відкривається в новій вкладці.
           </Typography.Paragraph>
+          <Button
+            type="primary"
+            icon={<LinkOutlined />}
+            href={doc.url ?? '#'}
+            target="_blank"
+            rel="noopener noreferrer"
+          >
+            Відкрити посилання
+          </Button>
         </div>
       </div>
     );
@@ -297,7 +293,7 @@ export function DocumentDetailsModal({
         <div className="doc-viewer__heading">
           <Tag color={DOCUMENT_KIND_TAG_COLORS[doc!.kind]}>{DOCUMENT_KIND_LABELS[doc!.kind]}</Tag>
         </div>
-        <div className="doc-viewer__actions">{actions}</div>
+        {actions && <div className="doc-viewer__actions">{actions}</div>}
         <Facts doc={doc!} />
         {hasMultiple && (
           <div className="doc-viewer__pager">
@@ -368,7 +364,8 @@ export function DocumentDetailsModal({
               onChange: handleLightboxChange,
             }}
           />,
-          <FileActions doc={doc} />,
+          // A link's only action, opening it, sits in the preview itself.
+          doc.kind === 'link' ? null : <FileActions doc={doc} />,
         )
       )}
     </Modal>
