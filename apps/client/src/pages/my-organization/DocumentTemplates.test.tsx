@@ -26,6 +26,10 @@ const hooks = vi.hoisted(() => ({
   useDeleteDocumentTemplate: vi.fn(),
 }));
 vi.mock('../../hooks/useDocumentTemplates', () => hooks);
+vi.mock('../../modals/TemplateVersionEditorModal', () => ({
+  TemplateVersionEditorModal: ({ versionId }: { versionId: string | null }) =>
+    versionId ? <div data-testid="editor">{versionId}</div> : null,
+}));
 
 import { DocumentTemplatePage } from './DocumentTemplatePage';
 import { DocumentTemplatesSection } from './DocumentTemplatesSection';
@@ -170,6 +174,7 @@ describe('DocumentTemplatePage', () => {
     expect(screen.getByTestId('location')).toHaveTextContent(
       '/my-organization/templates/tpl-1?edit=ver-1',
     );
+    expect(screen.getByTestId('editor')).toHaveTextContent('ver-1');
   });
 
   it('shows not found for a missing template', () => {
