@@ -10,7 +10,6 @@ import {
   Alert,
   Button,
   Flex,
-  Input,
   Modal,
   Select,
   Skeleton,
@@ -20,7 +19,7 @@ import {
   message,
 } from 'antd';
 import type { VehicleResponse } from '@volunteerfleet/shared';
-import { useDeferredValue, useEffect, useMemo, useRef, useState } from 'react';
+import { lazy, Suspense, useDeferredValue, useEffect, useMemo, useRef, useState } from 'react';
 import {
   DocumentRenderer,
   type DocumentRendererHandle,
@@ -50,7 +49,11 @@ export interface EditorIssue {
   level: 'error' | 'warning';
   message: string;
   line?: number;
+  col?: number;
 }
+
+// CodeMirror is loaded only when a template version is edited.
+const TemplateCodeEditor = lazy(() => import('../components/templates/TemplateCodeEditor'));
 
 const EMPTY_SCHEMA: TemplateSchema = { sections: [] };
 
@@ -60,7 +63,14 @@ export function checkTemplateBody(body: string): { schema: TemplateSchema; issue
   if (!parsed.ok) {
     return {
       schema: EMPTY_SCHEMA,
-      issues: [{ level: 'error', message: parsed.error.message, line: parsed.error.line }],
+      issues: [
+        {
+          level: 'error',
+          message: parsed.error.message,
+          line: parsed.error.line,
+          col: parsed.error.col,
+        },
+      ],
     };
   }
   const schemaResult = parseTemplateSchema(parsed.value);
@@ -70,13 +80,15 @@ export function checkTemplateBody(body: string): { schema: TemplateSchema; issue
       level: 'error' as const,
       message: i.message,
       line: i.line,
+      col: i.col,
     })),
     ...schemaResult.warnings.map((i) => ({
       level: 'warning' as const,
       message: i.message,
       line: i.line,
+      col: i.col,
     })),
-    ...bodyIssues.map((i) => ({ level: i.level, message: i.message, line: i.line })),
+    ...bodyIssues.map((i) => ({ level: i.level, message: i.message, line: i.line, col: i.col })),
   ];
   issues.sort((a, b) => (a.level === b.level ? 0 : a.level === 'error' ? -1 : 1));
   return { schema: schemaResult.schema, issues };
@@ -283,18 +295,16 @@ export function TemplateVersionEditorModal({
       ) : (
         <Flex vertical={isMobile} gap={16} style={{ height: '100%' }}>
           <Flex vertical gap={8} style={{ flex: 1, minWidth: 0, minHeight: isMobile ? 360 : 0 }}>
-            <Input.TextArea
-              aria-label="Тіло шаблону"
-              value={draft}
-              onChange={(event) => setDraft(event.target.value)}
-              spellCheck={false}
-              style={{
-                flex: 1,
-                fontFamily: 'ui-monospace, SFMono-Regular, Menlo, monospace',
-                fontSize: 13,
-                resize: 'none',
-              }}
-            />
+            <div style={{ flex: 1, minHeight: 0 }}>
+              <Suspense fallback={<Skeleton active />}>
+                <TemplateCodeEditor
+                  ariaLabel="Тіло шаблону"
+                  value={draft}
+                  onChange={setDraft}
+                  issues={issues}
+                />
+              </Suspense>
+            </div>
             <div style={{ maxHeight: 180, overflow: 'auto' }}>
               <IssueList issues={issues} />
             </div>

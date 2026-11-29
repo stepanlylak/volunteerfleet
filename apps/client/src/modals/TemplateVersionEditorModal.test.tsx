@@ -8,6 +8,20 @@ const hooks = vi.hoisted(() => ({
   useCreateDocumentTemplateVersion: vi.fn(),
 }));
 vi.mock('../hooks/useDocumentTemplates', () => hooks);
+// The modal's logic is tested here; CodeMirror itself is covered in TemplateCodeEditor.test.tsx.
+vi.mock('../components/templates/TemplateCodeEditor', () => ({
+  default: ({
+    value,
+    onChange,
+    ariaLabel,
+  }: {
+    value: string;
+    onChange: (value: string) => void;
+    ariaLabel: string;
+  }) => (
+    <textarea aria-label={ariaLabel} value={value} onChange={(e) => onChange(e.target.value)} />
+  ),
+}));
 vi.mock('../hooks/useVehicles', () => ({
   useVehicles: vi.fn(() => ({
     data: {
@@ -52,7 +66,7 @@ function version(
 const update = { mutateAsync: vi.fn(), isPending: false };
 const create = { mutateAsync: vi.fn(), isPending: false };
 
-function renderEditor(versionData = version()) {
+async function renderEditor(versionData = version()) {
   hooks.useDocumentTemplateVersion.mockReturnValue({ data: versionData, isLoading: false });
   const onClose = vi.fn();
   const onOpenVersion = vi.fn();
@@ -65,6 +79,8 @@ function renderEditor(versionData = version()) {
       onOpenVersion={onOpenVersion}
     />,
   );
+  // The code editor is loaded lazily.
+  await screen.findByLabelText('Тіло шаблону');
   return { onClose, onOpenVersion };
 }
 
@@ -79,19 +95,19 @@ beforeEach(() => {
 });
 
 describe('checkTemplateBody', () => {
-  it('returns the schema and no issues for a consistent template', () => {
+  it('returns the schema and no issues for a consistent template', async () => {
     const result = checkTemplateBody(BODY);
     expect(result.issues).toEqual([]);
     expect(result.schema.sections).toHaveLength(1);
   });
 
-  it('lists the syntax error alone', () => {
+  it('lists the syntax error alone', async () => {
     expect(checkTemplateBody('<p>{% if %}</p>').issues).toEqual([
       expect.objectContaining({ level: 'error', line: 1 }),
     ]);
   });
 
-  it('puts errors before warnings', () => {
+  it('puts errors before warnings', async () => {
     const body =
       '{% schema %}[{"source":"custom","fields":[{"key":"a","type":"string","hint":1}]}]{% endschema %}{{ custom.b }}';
     expect(checkTemplateBody(body).issues.map((i) => i.level)).toEqual([
@@ -103,15 +119,15 @@ describe('checkTemplateBody', () => {
 });
 
 describe('TemplateVersionEditorModal', () => {
-  it('loads the version body and shows the version number', () => {
-    renderEditor();
+  it('loads the version body and shows the version number', async () => {
+    await renderEditor();
     expect(textarea().value).toBe(BODY);
     expect(screen.getByText(/версія 2026112901/)).toBeInTheDocument();
     expect(screen.getByText('Помилок і попереджень немає')).toBeInTheDocument();
   });
 
   it('updates checks while typing and blocks saving on errors', async () => {
-    renderEditor();
+    await renderEditor();
     expect(button(/Зберегти/)).toBeDisabled();
 
     fireEvent.change(textarea(), { target: { value: `${BODY}{{ custom.x }}` } });
@@ -124,7 +140,7 @@ describe('TemplateVersionEditorModal', () => {
   });
 
   it('saves without confirmation when the version has no documents', async () => {
-    renderEditor();
+    await renderEditor();
     fireEvent.change(textarea(), { target: { value: `${BODY}<p>ok</p>` } });
     await waitFor(() => expect(button(/Зберегти/)).toBeEnabled());
     fireEvent.click(button(/Зберегти/));
@@ -136,7 +152,7 @@ describe('TemplateVersionEditorModal', () => {
   });
 
   it('warns about existing documents before saving', async () => {
-    renderEditor(version({ documentsCount: 3 }));
+    await renderEditor(version({ documentsCount: 3 }));
     fireEvent.change(textarea(), { target: { value: `${BODY}<p>ok</p>` } });
     await waitFor(() => expect(button(/Зберегти/)).toBeEnabled());
     fireEvent.click(button(/Зберегти/));
@@ -152,7 +168,7 @@ describe('TemplateVersionEditorModal', () => {
   });
 
   it('creates a new version from the current text and opens it', async () => {
-    const { onOpenVersion } = renderEditor();
+    const { onOpenVersion } = await renderEditor();
     fireEvent.change(textarea(), { target: { value: `${BODY}<p>v2</p>` } });
     await waitFor(() => expect(button(/Нова версія/)).toBeEnabled());
     await act(async () => fireEvent.click(button(/Нова версія/)));
@@ -164,15 +180,15 @@ describe('TemplateVersionEditorModal', () => {
   });
 
   it('asks before closing with unsaved changes', async () => {
-    const { onClose } = renderEditor();
+    const { onClose } = await renderEditor();
     fireEvent.change(textarea(), { target: { value: `${BODY}<p>draft</p>` } });
     fireEvent.click(screen.getByLabelText('Закрити редактор'));
     expect((await screen.findAllByText('Закрити без збереження?')).length).toBeGreaterThan(0);
     expect(onClose).not.toHaveBeenCalled();
   });
 
-  it('closes right away without changes', () => {
-    const { onClose } = renderEditor();
+  it('closes right away without changes', async () => {
+    const { onClose } = await renderEditor();
     fireEvent.click(screen.getByLabelText('Закрити редактор'));
     expect(onClose).toHaveBeenCalled();
   });
