@@ -114,7 +114,15 @@ function RepeaterField({ field, isMobile }: { field: SchemaField; isMobile: bool
                       {scalarWidget(item)}
                     </Form.Item>
                   ))}
-                  <Flex gap={4} justify="flex-end" style={{ paddingTop: isMobile ? 0 : 30 }}>
+                  <Flex
+                    gap={0}
+                    justify="flex-end"
+                    style={{
+                      paddingTop: isMobile ? 0 : 30,
+                      flexDirection: isMobile ? 'row' : 'column',
+                      margin: isMobile ? '0' : '-8px -8px -8px 0',
+                    }}
+                  >
                     <Button
                       size="small"
                       icon={<ArrowUpOutlined />}
@@ -124,17 +132,17 @@ function RepeaterField({ field, isMobile }: { field: SchemaField; isMobile: bool
                     />
                     <Button
                       size="small"
-                      icon={<ArrowDownOutlined />}
-                      aria-label="Перемістити вниз"
-                      disabled={index === rows.length - 1}
-                      onClick={() => move(index, index + 1)}
-                    />
-                    <Button
-                      size="small"
                       danger
                       icon={<DeleteOutlined />}
                       aria-label="Видалити рядок"
                       onClick={() => remove(row.name)}
+                    />
+                    <Button
+                      size="small"
+                      icon={<ArrowDownOutlined />}
+                      aria-label="Перемістити вниз"
+                      disabled={index === rows.length - 1}
+                      onClick={() => move(index, index + 1)}
                     />
                   </Flex>
                 </Flex>
