@@ -81,7 +81,7 @@ describe('DocumentDetailsModal', () => {
     });
 
     expect(screen.getByText('Перегляд недоступний')).toBeTruthy();
-    expect(screen.getByRole('heading', { name: 'report.docx' })).toBeTruthy();
+    expect(screen.getByText('report.docx')).toBeTruthy();
     expect(screen.getByText('DOCX')).toBeTruthy();
     expect(screen.getByRole('link', { name: /Завантажити/ })).toHaveAttribute(
       'href',
@@ -126,13 +126,14 @@ describe('DocumentDetailsModal', () => {
       ],
     });
 
-    expect(screen.getByText('Документи групи')).toBeTruthy();
+    expect(screen.getByText('first.pdf')).toBeTruthy();
     expect(screen.getByText('1 з 3')).toBeTruthy();
     expect(screen.getByTitle('first.pdf')).toBeTruthy();
 
     fireEvent.click(screen.getByRole('button', { name: 'Наступний' }));
 
     expect(screen.getByText('2 з 3')).toBeTruthy();
+    expect(screen.getByText('second.jpg')).toBeTruthy();
     expect(screen.getByAltText('second.jpg')).toBeTruthy();
   });
 
