@@ -25,6 +25,11 @@ import {
 } from '../../db/schema/index.js';
 import { ExchangeRatesService } from '../exchange-rates/exchange-rates.service.js';
 import { VehicleAlertService } from '../vehicles/vehicle-alert.service.js';
+import {
+  templateVersionRelation,
+  toTemplateDocumentFields,
+  type TemplateVersionRelationRow,
+} from '../documents/template-document-fields.js';
 
 type VehicleRow = typeof vehicles.$inferSelect & {
   createdByUser?: Pick<typeof users.$inferSelect, 'id' | 'fullName'>;
@@ -42,6 +47,7 @@ type ExpenseRow = typeof expenses.$inferSelect & {
 
 type DocumentRow = typeof documents.$inferSelect & {
   vehicle?: Pick<typeof vehicles.$inferSelect, 'id' | 'identifier' | 'brand' | 'model'> | null;
+  templateVersion?: TemplateVersionRelationRow | null;
   group?:
     | (Pick<typeof documentGroups.$inferSelect, 'id' | 'name'> & {
         expenses?: { id: string }[];
@@ -252,6 +258,7 @@ export class ReportsService {
   private documentRelations() {
     return {
       vehicle: { columns: { id: true, identifier: true, brand: true, model: true } },
+      templateVersion: templateVersionRelation,
       group: {
         columns: { id: true, name: true },
         with: {
@@ -424,6 +431,7 @@ export class ReportsService {
             donationIds: row.group.donations?.map((donation) => donation.id) ?? [],
           }
         : null,
+      ...toTemplateDocumentFields(row),
       createdBy: this.toDocumentUserInfo(row.createdByUser),
       updatedBy: this.toDocumentUserInfo(row.updatedByUser),
       createdAt: row.createdAt.toISOString(),
