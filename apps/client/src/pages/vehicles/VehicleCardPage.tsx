@@ -509,7 +509,7 @@ export function VehicleCardPage() {
   const [groupEditOpen, setGroupEditOpen] = useState(false);
   const [editingGroupId, setEditingGroupId] = useState<string | undefined>();
   const [descriptionDraft, setDescriptionDraft] = useState('');
-  const [activeTab, setActiveTab] = useState('finances');
+  const [activeTab, setActiveTab] = useState('history');
   const [donationOpen, setDonationOpen] = useState(false);
   const [editingDonation, setEditingDonation] = useState<DonationResponse | undefined>();
   const [docModalEntry, setDocModalEntry] = useState<{
@@ -1030,176 +1030,22 @@ export function VehicleCardPage() {
         size={isMobile ? 'small' : undefined}
         items={[
           {
-            key: 'finances',
-            label: 'Фінанси',
-            children: (
-              <Space direction="vertical" size="middle" style={{ width: '100%' }}>
-                <Row gutter={[16, 16]} align="middle">
-                  <Col span={isMobile ? 8 : undefined}>
-                    <Statistic
-                      title="Витрати"
-                      value={formatCurrency(financialSummary?.expensesUahMinor ?? 0, 'UAH')}
-                      valueStyle={isMobile ? { fontSize: 16 } : undefined}
-                    />
-                  </Col>
-                  <Col span={isMobile ? 8 : undefined}>
-                    <Statistic
-                      title="Донати"
-                      value={formatCurrency(financialSummary?.donationsUahMinor ?? 0, 'UAH')}
-                      valueStyle={isMobile ? { fontSize: 16 } : undefined}
-                    />
-                  </Col>
-                  <Col span={isMobile ? 8 : undefined}>
-                    <Statistic
-                      title="Баланс"
-                      value={formatCurrency(financialSummary?.balanceUahMinor ?? 0, 'UAH')}
-                      valueStyle={{
-                        color:
-                          (financialSummary?.balanceUahMinor ?? 0) >= 0 ? '#389e0d' : '#cf1322',
-                        ...(isMobile ? { fontSize: 16 } : {}),
-                      }}
-                    />
-                  </Col>
-                  {!isMobile && addEntryButtons && (
-                    <Col flex="auto" style={{ textAlign: 'right' }}>
-                      {addEntryButtons}
-                    </Col>
-                  )}
-                </Row>
-                {isMobile && addEntryButtons}
-                {isMobile ? (
-                  <FinancialEntriesMobileList
-                    items={financialItems}
-                    loading={financialLoading}
-                    canMutate={canMutate}
-                    onEdit={handleEditFinancialEntry}
-                    onDelete={handleDeleteFinancialEntry}
-                    onShowDocuments={handleShowEntryDocuments}
-                  />
-                ) : (
-                  <Table<FinancialEntry>
-                    dataSource={financialItems}
-                    loading={financialLoading}
-                    rowKey="id"
-                    size="small"
-                    pagination={false}
-                    locale={{ emptyText: 'Фінансових записів ще немає' }}
-                    columns={
-                      [
-                        {
-                          title: 'Дата',
-                          dataIndex: 'entryDate',
-                          render: (v: string) => formatDate(v),
-                          width: 110,
-                        },
-                        {
-                          title: 'Тип',
-                          dataIndex: 'type',
-                          width: 100,
-                          render: (type: 'expense' | 'donation') =>
-                            type === 'expense' ? (
-                              <Tag color="red">Витрата</Tag>
-                            ) : (
-                              <Tag color="green">Донат</Tag>
-                            ),
-                        },
-                        {
-                          title: 'Сума',
-                          key: 'amount',
-                          align: 'right' as const,
-                          width: 140,
-                          render: (_: unknown, row: FinancialEntry) => (
-                            <span style={{ color: row.type === 'expense' ? '#cf1322' : '#389e0d' }}>
-                              {formatCurrency(row.amountMinor, row.currency as Currency)}
-                            </span>
-                          ),
-                        },
-                        {
-                          title: 'UAH ≈',
-                          key: 'amountUah',
-                          align: 'right' as const,
-                          width: 140,
-                          render: (_: unknown, row: FinancialEntry) =>
-                            row.currency !== 'UAH'
-                              ? formatCurrency(row.amountUahMinor, 'UAH')
-                              : null,
-                        },
-                        {
-                          title: 'Деталі',
-                          key: 'details',
-                          render: (_: unknown, row: FinancialEntry) => (
-                            <Space size={4} wrap>
-                              {row.category && <Tag>{row.category.name}</Tag>}
-                              {row.type === 'donation' && row.donor.name}
-                            </Space>
-                          ),
-                        },
-                        {
-                          title: 'Опис',
-                          dataIndex: 'description',
-                          width: 220,
-                          ellipsis: true,
-                          render: renderDescription,
-                        },
-                        {
-                          title: 'Документи',
-                          key: 'documents',
-                          width: 110,
-                          align: 'center' as const,
-                          render: (_: unknown, row: FinancialEntry) => (
-                            <Tooltip
-                              title={
-                                row.documentCount > 0 ? 'Переглянути документи' : 'Немає документів'
-                              }
-                            >
-                              <Badge count={row.documentCount} size="small">
-                                <Button
-                                  type="text"
-                                  icon={<PaperClipOutlined />}
-                                  disabled={row.documentCount === 0}
-                                  onClick={() => handleShowEntryDocuments(row)}
-                                />
-                              </Badge>
-                            </Tooltip>
-                          ),
-                        },
-                        ...(canMutate
-                          ? [
-                              {
-                                title: 'Дії',
-                                key: 'actions',
-                                width: 90,
-                                align: 'center' as const,
-                                render: (_: unknown, row: FinancialEntry) => (
-                                  <Space size={0}>
-                                    <Tooltip title="Редагувати">
-                                      <Button
-                                        type="text"
-                                        icon={<EditOutlined />}
-                                        onClick={() => handleEditFinancialEntry(row)}
-                                      />
-                                    </Tooltip>
-                                    <Popconfirm
-                                      title="Видалити запис?"
-                                      okText="Так"
-                                      cancelText="Ні"
-                                      onConfirm={() => handleDeleteFinancialEntry(row)}
-                                    >
-                                      <Tooltip title="Видалити">
-                                        <Button type="text" danger icon={<DeleteOutlined />} />
-                                      </Tooltip>
-                                    </Popconfirm>
-                                  </Space>
-                                ),
-                              } as ColumnsType<FinancialEntry>[number],
-                            ]
-                          : []),
-                      ] as ColumnsType<FinancialEntry>
-                    }
-                  />
-                )}
-              </Space>
-            ),
+            key: 'history',
+            label: `Історія статусів${vehicle.alerts.length > 0 ? ` (${vehicle.alerts.length})` : ''}`,
+            children:
+              (history?.items ?? []).length === 0 ? (
+                <Empty description="Історія поки порожня" />
+              ) : (
+                <StatusHistoryTimeline
+                  items={history?.items ?? []}
+                  alerts={vehicle.alerts}
+                  canMutate={canMutate}
+                  canRollback={orgRole === 'coordinator' && !vehicle.deletedAt}
+                  rollbackPending={rollbackLastStatus.isPending}
+                  onEdit={setHistoryEditEntry}
+                  onRollback={(entry) => void handleRollbackStatus(entry)}
+                />
+              ),
           },
           {
             key: 'documents',
@@ -1443,22 +1289,176 @@ export function VehicleCardPage() {
             ),
           },
           {
-            key: 'history',
-            label: `Історія статусів${vehicle.alerts.length > 0 ? ` (${vehicle.alerts.length})` : ''}`,
-            children:
-              (history?.items ?? []).length === 0 ? (
-                <Empty description="Історія поки порожня" />
-              ) : (
-                <StatusHistoryTimeline
-                  items={history?.items ?? []}
-                  alerts={vehicle.alerts}
-                  canMutate={canMutate}
-                  canRollback={orgRole === 'coordinator' && !vehicle.deletedAt}
-                  rollbackPending={rollbackLastStatus.isPending}
-                  onEdit={setHistoryEditEntry}
-                  onRollback={(entry) => void handleRollbackStatus(entry)}
-                />
-              ),
+            key: 'finances',
+            label: 'Фінанси',
+            children: (
+              <Space direction="vertical" size="middle" style={{ width: '100%' }}>
+                <Row gutter={[16, 16]} align="middle">
+                  <Col span={isMobile ? 8 : undefined}>
+                    <Statistic
+                      title="Витрати"
+                      value={formatCurrency(financialSummary?.expensesUahMinor ?? 0, 'UAH')}
+                      valueStyle={isMobile ? { fontSize: 16 } : undefined}
+                    />
+                  </Col>
+                  <Col span={isMobile ? 8 : undefined}>
+                    <Statistic
+                      title="Донати"
+                      value={formatCurrency(financialSummary?.donationsUahMinor ?? 0, 'UAH')}
+                      valueStyle={isMobile ? { fontSize: 16 } : undefined}
+                    />
+                  </Col>
+                  <Col span={isMobile ? 8 : undefined}>
+                    <Statistic
+                      title="Баланс"
+                      value={formatCurrency(financialSummary?.balanceUahMinor ?? 0, 'UAH')}
+                      valueStyle={{
+                        color:
+                          (financialSummary?.balanceUahMinor ?? 0) >= 0 ? '#389e0d' : '#cf1322',
+                        ...(isMobile ? { fontSize: 16 } : {}),
+                      }}
+                    />
+                  </Col>
+                  {!isMobile && addEntryButtons && (
+                    <Col flex="auto" style={{ textAlign: 'right' }}>
+                      {addEntryButtons}
+                    </Col>
+                  )}
+                </Row>
+                {isMobile && addEntryButtons}
+                {isMobile ? (
+                  <FinancialEntriesMobileList
+                    items={financialItems}
+                    loading={financialLoading}
+                    canMutate={canMutate}
+                    onEdit={handleEditFinancialEntry}
+                    onDelete={handleDeleteFinancialEntry}
+                    onShowDocuments={handleShowEntryDocuments}
+                  />
+                ) : (
+                  <Table<FinancialEntry>
+                    dataSource={financialItems}
+                    loading={financialLoading}
+                    rowKey="id"
+                    size="small"
+                    pagination={false}
+                    locale={{ emptyText: 'Фінансових записів ще немає' }}
+                    columns={
+                      [
+                        {
+                          title: 'Дата',
+                          dataIndex: 'entryDate',
+                          render: (v: string) => formatDate(v),
+                          width: 110,
+                        },
+                        {
+                          title: 'Тип',
+                          dataIndex: 'type',
+                          width: 100,
+                          render: (type: 'expense' | 'donation') =>
+                            type === 'expense' ? (
+                              <Tag color="red">Витрата</Tag>
+                            ) : (
+                              <Tag color="green">Донат</Tag>
+                            ),
+                        },
+                        {
+                          title: 'Сума',
+                          key: 'amount',
+                          align: 'right' as const,
+                          width: 140,
+                          render: (_: unknown, row: FinancialEntry) => (
+                            <span style={{ color: row.type === 'expense' ? '#cf1322' : '#389e0d' }}>
+                              {formatCurrency(row.amountMinor, row.currency as Currency)}
+                            </span>
+                          ),
+                        },
+                        {
+                          title: 'UAH ≈',
+                          key: 'amountUah',
+                          align: 'right' as const,
+                          width: 140,
+                          render: (_: unknown, row: FinancialEntry) =>
+                            row.currency !== 'UAH'
+                              ? formatCurrency(row.amountUahMinor, 'UAH')
+                              : null,
+                        },
+                        {
+                          title: 'Деталі',
+                          key: 'details',
+                          render: (_: unknown, row: FinancialEntry) => (
+                            <Space size={4} wrap>
+                              {row.category && <Tag>{row.category.name}</Tag>}
+                              {row.type === 'donation' && row.donor.name}
+                            </Space>
+                          ),
+                        },
+                        {
+                          title: 'Опис',
+                          dataIndex: 'description',
+                          width: 220,
+                          ellipsis: true,
+                          render: renderDescription,
+                        },
+                        {
+                          title: 'Документи',
+                          key: 'documents',
+                          width: 110,
+                          align: 'center' as const,
+                          render: (_: unknown, row: FinancialEntry) => (
+                            <Tooltip
+                              title={
+                                row.documentCount > 0 ? 'Переглянути документи' : 'Немає документів'
+                              }
+                            >
+                              <Badge count={row.documentCount} size="small">
+                                <Button
+                                  type="text"
+                                  icon={<PaperClipOutlined />}
+                                  disabled={row.documentCount === 0}
+                                  onClick={() => handleShowEntryDocuments(row)}
+                                />
+                              </Badge>
+                            </Tooltip>
+                          ),
+                        },
+                        ...(canMutate
+                          ? [
+                              {
+                                title: 'Дії',
+                                key: 'actions',
+                                width: 90,
+                                align: 'center' as const,
+                                render: (_: unknown, row: FinancialEntry) => (
+                                  <Space size={0}>
+                                    <Tooltip title="Редагувати">
+                                      <Button
+                                        type="text"
+                                        icon={<EditOutlined />}
+                                        onClick={() => handleEditFinancialEntry(row)}
+                                      />
+                                    </Tooltip>
+                                    <Popconfirm
+                                      title="Видалити запис?"
+                                      okText="Так"
+                                      cancelText="Ні"
+                                      onConfirm={() => handleDeleteFinancialEntry(row)}
+                                    >
+                                      <Tooltip title="Видалити">
+                                        <Button type="text" danger icon={<DeleteOutlined />} />
+                                      </Tooltip>
+                                    </Popconfirm>
+                                  </Space>
+                                ),
+                              } as ColumnsType<FinancialEntry>[number],
+                            ]
+                          : []),
+                      ] as ColumnsType<FinancialEntry>
+                    }
+                  />
+                )}
+              </Space>
+            ),
           },
           ...(isAdmin
             ? [
