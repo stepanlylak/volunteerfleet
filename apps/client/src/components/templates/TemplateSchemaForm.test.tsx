@@ -191,7 +191,7 @@ describe('TemplateSchemaForm', () => {
     });
     const vin = screen.getByTestId('vehicle-vin');
     expect(vin).toHaveAttribute('data-changed', 'true');
-    expect(vin).toHaveTextContent('Зараз в авто: VIN2');
+    expect(vin).toHaveTextContent(/VIN1\s*VIN2/);
     expect(screen.getByTestId('vehicle-brand')).not.toHaveAttribute('data-changed');
 
     fireEvent.click(within(vin).getByRole('button', { name: 'Оновити до актуального' }));

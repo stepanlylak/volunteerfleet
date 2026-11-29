@@ -2,7 +2,9 @@ import {
   ArrowDownOutlined,
   ArrowUpOutlined,
   DeleteOutlined,
+  DoubleRightOutlined,
   PlusOutlined,
+  ReloadOutlined,
 } from '@ant-design/icons';
 import {
   Button,
@@ -14,6 +16,7 @@ import {
   InputNumber,
   Select,
   Switch,
+  Tooltip,
   Typography,
 } from 'antd';
 import type { FormItemProps } from 'antd';
@@ -118,7 +121,6 @@ function RepeaterField({ field, isMobile }: { field: SchemaField; isMobile: bool
                     gap={0}
                     justify="flex-end"
                     style={{
-                      paddingTop: isMobile ? 0 : 30,
                       flexDirection: isMobile ? 'row' : 'column',
                       margin: isMobile ? '0' : '-8px -8px -8px 0',
                     }}
@@ -190,6 +192,7 @@ function VehicleSection({
         const changed = diff.get(field.key);
         return (
           <Form.Item
+            layout="horizontal"
             key={field.key}
             label={fieldLabel(field)}
             extra={field.description}
@@ -198,28 +201,32 @@ function VehicleSection({
             <div
               data-testid={`vehicle-${field.key}`}
               data-changed={changed ? 'true' : undefined}
-              style={
-                changed
-                  ? {
-                      background: '#fffbe6',
-                      border: '1px solid #ffe58f',
-                      borderRadius: 6,
-                      padding: '4px 8px',
-                    }
-                  : { padding: '4px 0' }
-              }
+              style={changed ? { padding: '4px 0' } : { padding: '4px 0' }}
             >
-              <Typography.Text>{formatVehicleValue(field, values[field.key])}</Typography.Text>
-              {changed && (
-                <Flex wrap gap={8} align="center" style={{ marginTop: 4 }}>
-                  <Typography.Text type="secondary">
-                    Зараз в авто: {formatVehicleValue(field, changed.current)}
-                  </Typography.Text>
-                  <Button size="small" type="link" onClick={() => onUpdateVehicle([field.key])}>
-                    Оновити до актуального
-                  </Button>
-                </Flex>
-              )}
+              <Typography.Text>
+                {formatVehicleValue(field, values[field.key])}
+                {changed ? (
+                  <DoubleRightOutlined style={{ color: 'orangered', margin: '0 6px' }} />
+                ) : (
+                  ''
+                )}
+                {changed && (
+                  <>
+                    <Tooltip title="Оновлені дані">
+                      {formatVehicleValue(field, changed.current)}
+                    </Tooltip>{' '}
+                    <Tooltip title="Оновити до актуального">
+                      <Button
+                        style={{ margin: '0 6px' }}
+                        size="small"
+                        icon={<ReloadOutlined />}
+                        aria-label="Оновити до актуального"
+                        onClick={() => onUpdateVehicle([field.key])}
+                      />
+                    </Tooltip>
+                  </>
+                )}
+              </Typography.Text>
             </div>
           </Form.Item>
         );

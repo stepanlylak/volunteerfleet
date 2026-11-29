@@ -86,7 +86,6 @@ export default function TemplateCodeEditor({
           syntaxHighlighting(defaultHighlightStyle),
           liquid(),
           lintGutter(),
-          EditorView.lineWrapping,
           keymap.of([...defaultKeymap, ...historyKeymap, indentWithTab]),
           EditorView.contentAttributes.of({ 'aria-label': ariaLabel, spellcheck: 'false' }),
           EditorView.updateListener.of((update) => {

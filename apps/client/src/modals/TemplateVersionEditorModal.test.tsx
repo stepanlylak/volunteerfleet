@@ -109,6 +109,18 @@ describe('checkTemplateBody', () => {
     ]);
   });
 
+  it('reports a second file name block as an error', async () => {
+    const body = `${BODY}{% filename %}А{% endfilename %}\n{% filename %}Б{% endfilename %}`;
+    expect(checkTemplateBody(body).issues).toEqual([
+      {
+        level: 'error',
+        message: 'У шаблоні може бути лише один блок {% filename %}',
+        line: 2,
+        col: 1,
+      },
+    ]);
+  });
+
   it('puts errors before warnings', async () => {
     const body =
       '{% schema %}[{"source":"custom","fields":[{"key":"a","type":"string","hint":1}]}]{% endschema %}{{ custom.b }}';
@@ -195,6 +207,21 @@ describe('TemplateVersionEditorModal', () => {
     const { onClose } = await renderEditor();
     fireEvent.click(screen.getByLabelText('Закрити редактор'));
     expect(onClose).toHaveBeenCalled();
+  });
+
+  it('shows the document name for the preview vehicle and prints with it', async () => {
+    await renderEditor(
+      version({ body: `${BODY}{% filename %}Акт - {{ vehicle.vin }}{% endfilename %}` }),
+    );
+    expect(await screen.findByText('Назва документа: Акт - VIN1')).toBeInTheDocument();
+    const frame = screen.getByTitle('Перегляд документа') as HTMLIFrameElement;
+    await waitFor(() => expect(frame.contentDocument?.body.textContent).toBe('VIN1'));
+    let printedTitle = '';
+    vi.spyOn(frame.contentWindow!, 'print').mockImplementation(() => {
+      printedTitle = document.title;
+    });
+    fireEvent.click(button(/Друк/));
+    expect(printedTitle).toBe('Акт - VIN1');
   });
 
   it('shows an amber status for warnings only', async () => {

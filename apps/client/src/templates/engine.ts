@@ -3,6 +3,7 @@ import {
   LiquidError,
   Tag,
   TypeGuards,
+  type Parser,
   type TagToken,
   type Template,
   type TopLevelToken,
@@ -19,6 +20,7 @@ export type TemplateResult<T> = { ok: true; value: T } | { ok: false; error: Tem
 export type ParsedTemplate = Template[];
 
 const SCHEMA_TAG = 'schema';
+const FILE_NAME_TAG = 'filename';
 
 // {% schema %}…{% endschema %}: the content is kept raw for the schema parser and renders as nothing.
 export class SchemaTag extends Tag {
@@ -57,6 +59,35 @@ export class SchemaTag extends Tag {
   }
 }
 
+// {% filename %}…{% endfilename %}: the document name, rendered on its own; renders as nothing in the body.
+// The content is parsed as Liquid, so the body checks see the fields it uses.
+export class FileNameTag extends Tag {
+  readonly templates: Template[] = [];
+  readonly line: number;
+  readonly col: number;
+
+  constructor(tagToken: TagToken, remainTokens: TopLevelToken[], liquid: Liquid, parser: Parser) {
+    super(tagToken, remainTokens, liquid);
+    [this.line = 1, this.col = 1] = tagToken.getPosition();
+    while (remainTokens.length) {
+      const token = remainTokens.shift()!;
+      if (TypeGuards.isTagToken(token) && token.name === `end${FILE_NAME_TAG}`) return;
+      this.templates.push(parser.parseToken(token, remainTokens));
+    }
+    throw new Error(`tag ${tagToken.getText()} not closed`);
+  }
+
+  render(): string {
+    return '';
+  }
+
+  // LiquidJS walks children through a generator; there is nothing to load, so it never yields.
+  // eslint-disable-next-line require-yield
+  *children(): Generator<unknown, Template[]> {
+    return this.templates;
+  }
+}
+
 export const liquid = new Liquid({
   outputEscape: 'escape',
   strictFilters: true,
@@ -67,6 +98,7 @@ export const liquid = new Liquid({
   memoryLimit: 64 * 1024 * 1024,
 });
 liquid.registerTag(SCHEMA_TAG, SchemaTag);
+liquid.registerTag(FILE_NAME_TAG, FileNameTag);
 
 function toTemplateError(error: unknown): TemplateError {
   if (error instanceof LiquidError) {

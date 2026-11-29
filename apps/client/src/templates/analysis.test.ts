@@ -124,6 +124,13 @@ describe('analyzeTemplateBody', () => {
     expect(analyze(body)).toEqual([]);
   });
 
+  it('checks the fields of the file name block like the rest of the body', () => {
+    const body =
+      '{% filename %}Акт №{{ custom.act_number }} {{ vehicle.vin }} {{ custom.unit }}{% endfilename %}' +
+      '{{ vehicle.brand }}{% for row in custom.items %}{{ row.name }}{{ row.qty }}{% endfor %}';
+    expect(summary(analyze(body))).toEqual([['error', 'custom.unit']]);
+  });
+
   it('warns about declared but unused fields, including repeater fields', () => {
     expect(
       summary(analyze('{{ vehicle.brand }}{% for r in custom.items %}{{ r.name }}{% endfor %}')),
