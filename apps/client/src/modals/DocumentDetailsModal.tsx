@@ -295,9 +295,6 @@ export function DocumentDetailsModal({
     <div className={`doc-viewer${isFullscreen ? ' doc-viewer--fullscreen' : ''}`}>
       <aside className="doc-viewer__aside">
         <div className="doc-viewer__heading">
-          <Typography.Title level={4} className="doc-viewer__title">
-            {doc!.name}
-          </Typography.Title>
           <Tag color={DOCUMENT_KIND_TAG_COLORS[doc!.kind]}>{DOCUMENT_KIND_LABELS[doc!.kind]}</Tag>
         </div>
         <div className="doc-viewer__actions">{actions}</div>
@@ -328,7 +325,9 @@ export function DocumentDetailsModal({
       // and holds the fullscreen toggle right next to it.
       title={
         <div className="doc-viewer__header">
-          <span>{hasMultiple ? 'Документи групи' : 'Документ'}</span>
+          <Typography.Text className="doc-viewer__header-name" ellipsis={{ tooltip: doc?.name }}>
+            {doc?.name ?? 'Документ'}
+          </Typography.Text>
           {!isMobile && (
             <Tooltip title={isFullscreen ? 'Вийти з повноекранного режиму' : 'На весь екран'}>
               <Button
