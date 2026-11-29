@@ -22,6 +22,7 @@ import {
 } from '../../hooks/useDocumentTemplates';
 import { useIsMobile } from '../../hooks/useIsMobile';
 import { DocumentTemplateFormModal } from '../../modals/DocumentTemplateFormModal';
+import { TemplateVersionEditorModal } from '../../modals/TemplateVersionEditorModal';
 import { useAuth, useOrgRole } from '../../stores/auth.store';
 import { templateDeleteErrorMessage } from './documentTemplateErrors';
 
@@ -33,7 +34,8 @@ export function DocumentTemplatePage() {
   const orgRole = useOrgRole();
   const isMobile = useIsMobile();
   const navigate = useNavigate();
-  const [, setSearchParams] = useSearchParams();
+  const [searchParams, setSearchParams] = useSearchParams();
+  const editVersionId = searchParams.get('edit');
   const { data: template, isLoading, isError } = useDocumentTemplate(id);
   const updateTemplate = useUpdateDocumentTemplate();
   const deleteTemplate = useDeleteDocumentTemplate();
@@ -53,7 +55,6 @@ export function DocumentTemplatePage() {
     return <Result status="404" title="Шаблон не знайдено" extra={back} />;
   }
 
-  // The editor (ticket 012) opens on this page from the `edit` search param.
   const openEditor = (versionId: string) => setSearchParams({ edit: versionId });
 
   const columns: ColumnsType<DocumentTemplateVersionSummary> = [
@@ -129,6 +130,13 @@ export function DocumentTemplatePage() {
         size={isMobile ? 'small' : 'middle'}
       />
 
+      <TemplateVersionEditorModal
+        templateId={template.id}
+        templateName={template.name}
+        versionId={editVersionId}
+        onClose={() => setSearchParams({})}
+        onOpenVersion={openEditor}
+      />
       <DocumentTemplateFormModal
         open={renameOpen}
         title="Перейменувати шаблон"
