@@ -213,6 +213,7 @@ export const DocumentRenderer = forwardRef<DocumentRendererHandle, DocumentRende
               height: size.height,
               transform: `scale(${scale})`,
               transformOrigin: 'top left',
+              margin: '0 auto',
             }}
           />
         </div>

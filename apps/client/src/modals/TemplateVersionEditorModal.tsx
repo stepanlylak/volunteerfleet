@@ -3,6 +3,7 @@ import {
   CloseOutlined,
   CloseCircleFilled,
   CopyOutlined,
+  FormatPainterOutlined,
   PrinterOutlined,
   SaveOutlined,
   WarningFilled,
@@ -23,6 +24,7 @@ import { useIsMobile } from '../hooks/useIsMobile';
 import { useVehicles } from '../hooks/useVehicles';
 import { analyzeTemplateBody } from '../templates/analysis';
 import { parseTemplate } from '../templates/engine';
+import { formatTemplateBody } from '../templates/format';
 import { parseTemplateSchema, type TemplateSchema } from '../templates/schema';
 import { buildRenderContext, initialFieldValues } from '../templates/values';
 import { TEMPLATE_VEHICLE_KEYS } from '../templates/vehicle-keys';
@@ -157,6 +159,7 @@ export function TemplateVersionEditorModal({
 
   const [draft, setDraft] = useState('');
   const [vehicleId, setVehicleId] = useState<string | undefined>();
+  const [formatting, setFormatting] = useState(false);
   const loadedVersionId = useRef<string | null>(null);
 
   // Load the body once per opened version; refetches after saving must not overwrite typing.
@@ -240,6 +243,16 @@ export function TemplateVersionEditorModal({
         () => void message.error('Не вдалося створити версію'),
       );
 
+  const format = () => {
+    setFormatting(true);
+    formatTemplateBody(draft)
+      .then(setDraft, (error: unknown) => {
+        const reason = error instanceof Error ? error.message.split('\n')[0] : '';
+        void message.error(`Не вдалося відформатувати код${reason ? `: ${reason}` : ''}`);
+      })
+      .finally(() => setFormatting(false));
+  };
+
   const blockedReason = errorCount > 0 ? 'Спершу виправте помилки шаблону' : undefined;
 
   // One line: only the template name is cut, so version, status and buttons never wrap.
@@ -249,11 +262,23 @@ export function TemplateVersionEditorModal({
         <Typography.Text strong className="doc-version__name" ellipsis={{ tooltip: templateName }}>
           {templateName}
         </Typography.Text>
-        {version && <Typography.Text type="secondary">· версія {version.version}</Typography.Text>}
-        {version && <CheckStatus issues={issues} />}
+        {version && <Typography.Text type="secondary"> v{version.version}</Typography.Text>}
+        <CheckStatus issues={issues} />
         {dirty && <Typography.Text type="warning">· не збережено</Typography.Text>}
       </div>
       <Space className="doc-version__buttons">
+        {/* Prettier closes unclosed tags on its own, so broken templates are not formatted. */}
+        <Tooltip title={blockedReason ?? (isMobile ? 'Форматувати код' : undefined)}>
+          <Button
+            icon={<FormatPainterOutlined />}
+            aria-label="Форматувати код"
+            onClick={format}
+            disabled={!version || errorCount > 0 || checksPending}
+            loading={formatting}
+          >
+            {!isMobile && 'Форматувати'}
+          </Button>
+        </Tooltip>
         <Button
           icon={<PrinterOutlined />}
           onClick={() =>

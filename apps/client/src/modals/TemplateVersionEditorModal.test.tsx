@@ -8,6 +8,8 @@ const hooks = vi.hoisted(() => ({
   useCreateDocumentTemplateVersion: vi.fn(),
 }));
 vi.mock('../hooks/useDocumentTemplates', () => hooks);
+const formatter = vi.hoisted(() => ({ formatTemplateBody: vi.fn() }));
+vi.mock('../templates/format', () => formatter);
 // The modal's logic is tested here; CodeMirror itself is covered in TemplateCodeEditor.test.tsx.
 vi.mock('../components/templates/TemplateCodeEditor', () => ({
   default: ({
@@ -122,7 +124,7 @@ describe('TemplateVersionEditorModal', () => {
   it('loads the version body and shows the version number', async () => {
     await renderEditor();
     expect(textarea().value).toBe(BODY);
-    expect(screen.getByText(/версія 2026112901/)).toBeInTheDocument();
+    expect(screen.getByText(/v2026112901/)).toBeInTheDocument();
     expect(screen.getByLabelText('Помилок і попереджень немає')).toBeInTheDocument();
   });
 
@@ -210,5 +212,30 @@ describe('TemplateVersionEditorModal', () => {
     fireEvent.mouseEnter(status);
     expect(await screen.findByText(/vehicle\.year оголошено в схемі/)).toBeInTheDocument();
     await waitFor(() => expect(button(/Зберегти/)).toBeEnabled());
+  });
+
+  it('replaces the text with the formatted code', async () => {
+    formatter.formatTemplateBody.mockResolvedValue(`${BODY}\n`);
+    await renderEditor();
+    fireEvent.click(button(/Форматувати/));
+    await waitFor(() => expect(textarea().value).toBe(`${BODY}\n`));
+    expect(formatter.formatTemplateBody).toHaveBeenCalledWith(BODY);
+    expect(screen.getByText('· не збережено')).toBeInTheDocument();
+  });
+
+  it('does not format a template with errors', async () => {
+    await renderEditor();
+    fireEvent.change(textarea(), { target: { value: `${BODY}{% if x %}` } });
+    await waitFor(() => expect(button(/Форматувати/)).toBeDisabled());
+  });
+
+  it('keeps the text and reports why formatting failed', async () => {
+    formatter.formatTemplateBody.mockRejectedValue(new Error('Unexpected token\n> 1 | <p'));
+    await renderEditor();
+    fireEvent.click(button(/Форматувати/));
+    expect(
+      await screen.findByText('Не вдалося відформатувати код: Unexpected token'),
+    ).toBeInTheDocument();
+    expect(textarea().value).toBe(BODY);
   });
 });

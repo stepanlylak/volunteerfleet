@@ -33,14 +33,19 @@ interface TemplateCodeEditorProps {
 }
 
 const theme = EditorView.theme({
-  '&': { height: '100%', fontSize: '13px', border: '1px solid #d9d9d9', borderRadius: '8px' },
+  '&': {
+    height: '100%',
+    fontSize: '13px',
+    border: '1px solid #d9d9d9',
+    borderRadius: '8px',
+    overflow: 'hidden',
+  },
   '&.cm-focused': { outline: 'none', borderColor: '#2563eb' },
   '.cm-scroller': {
     fontFamily: 'ui-monospace, SFMono-Regular, Menlo, monospace',
     lineHeight: '1.5',
   },
   '.cm-gutters': { background: '#f7f8fa', borderRight: '1px solid #eceef1', color: '#8c95a6' },
-  '.cm-activeLine, .cm-activeLineGutter': { background: '#f2f6fd' },
 });
 
 // Issues without a line (such as unused fields) stay in the list under the editor only.
