@@ -105,8 +105,7 @@ describe('DocumentDetailsModal', () => {
     });
 
     expect(screen.getByText('Зовнішнє посилання')).toBeTruthy();
-    expect(screen.getByText('https://example.com')).toBeTruthy();
-    expect(screen.getByRole('link', { name: /Відкрити посилання/ })).toHaveAttribute(
+    expect(screen.getByRole('link', { name: /https:\/\/example\.com/ })).toHaveAttribute(
       'href',
       'https://example.com',
     );

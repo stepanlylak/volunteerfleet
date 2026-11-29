@@ -79,14 +79,6 @@ function Facts({ doc }: { doc: DocumentResponse }) {
     rows.push(['Шаблон', doc.templateVersion.templateName]);
     rows.push(['Версія', doc.templateVersion.version]);
   }
-  if (doc.kind === 'link' && doc.url) {
-    rows.push([
-      'Адреса',
-      <Typography.Link key="url" href={doc.url} target="_blank" rel="noopener noreferrer">
-        {doc.url}
-      </Typography.Link>,
-    ]);
-  }
   if (doc.group?.name) rows.push(['Група', doc.group.name]);
   rows.push(['Додано', formatDate(doc.createdAt)]);
   rows.push(['Ким', doc.createdBy.fullName]);
@@ -184,15 +176,18 @@ function FilePreview({
           <Typography.Paragraph type="secondary">
             Документ зберігається на іншому сайті й відкривається в новій вкладці.
           </Typography.Paragraph>
-          <Button
-            type="primary"
-            icon={<LinkOutlined />}
-            href={doc.url ?? '#'}
-            target="_blank"
-            rel="noopener noreferrer"
-          >
-            Відкрити посилання
-          </Button>
+          {doc.url && (
+            // The full address is the button, so people see exactly where it leads.
+            <a
+              className="doc-viewer__link-url"
+              href={doc.url}
+              target="_blank"
+              rel="noopener noreferrer"
+            >
+              <ExportOutlined className="doc-viewer__link-url-icon" />
+              <span>{doc.url}</span>
+            </a>
+          )}
         </div>
       </div>
     );

@@ -1379,8 +1379,47 @@ body {
   }
 
   &__placeholder {
-    max-width: 340px;
+    max-width: 520px;
     text-align: center;
+
+    .ant-typography {
+      max-width: 340px;
+      margin-inline: auto;
+    }
+  }
+
+  // Icon and address side by side, so a long address wraps next to the icon.
+  &__link-url {
+    display: flex;
+    align-items: flex-start;
+    gap: 8px;
+    max-width: 520px;
+    margin: 4px auto 0;
+    padding: 12px 16px;
+    border: 1px solid $vf-border;
+    border-radius: 8px;
+    background: #fff;
+    color: $vf-azure;
+    font-weight: 500;
+    line-height: 1.45;
+    text-align: left;
+    overflow-wrap: anywhere;
+    transition: border-color 0.15s ease;
+
+    &:hover {
+      border-color: $vf-azure;
+      text-decoration: underline;
+    }
+
+    &:focus-visible {
+      outline: 2px solid $vf-azure;
+      outline-offset: 2px;
+    }
+  }
+
+  &__link-url-icon {
+    flex: none;
+    margin-top: 4px;
   }
 
   &__placeholder-icon {
