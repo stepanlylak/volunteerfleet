@@ -1453,7 +1453,7 @@ body {
 
 // ---------- Template document editor (TemplateDocumentModal) ----------
 // Shares the document viewer frame; the left column is wider and holds the fields, the form and
-// the buttons, with only the form scrolling.
+// the buttons. Fields and form scroll together, the buttons stay pinned at the bottom.
 
 .doc-viewer--editor {
   grid-template-columns: 440px minmax(0, 1fr);
@@ -1478,6 +1478,9 @@ body {
   }
 
   &__form {
+    display: flex;
+    flex-direction: column;
+    gap: 16px;
     flex: 1;
     min-height: 0;
     overflow-y: auto;

@@ -352,8 +352,11 @@ export function TemplateDocumentModal({
     content = (
       <div className="doc-viewer doc-viewer--fullscreen doc-viewer--editor">
         <aside className="doc-viewer__aside doc-editor__aside">
-          {fields}
-          <div className="doc-editor__form">{templateId ? form : null}</div>
+          {/* Fields scroll together with the form; only the buttons stay pinned. */}
+          <div className="doc-editor__form">
+            {fields}
+            {templateId ? form : null}
+          </div>
           {actions}
         </aside>
         <section className="doc-viewer__stage doc-viewer__stage--sheet" aria-label="Перегляд">
