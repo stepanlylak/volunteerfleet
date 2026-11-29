@@ -96,8 +96,13 @@ describe('DocumentDetailsModal with a template document', () => {
     const print = vi
       .spyOn((screen.getByTitle('Перегляд документа') as HTMLIFrameElement).contentWindow!, 'print')
       .mockImplementation(() => {});
+    let printedTitle = '';
+    print.mockImplementation(() => {
+      printedTitle = document.title;
+    });
     fireEvent.click(screen.getByRole('button', { name: /Друк/ }));
     expect(print).toHaveBeenCalled();
+    expect(printedTitle).toBe('Акт №7');
   });
 
   it('opens the edit modal with the saved document', async () => {

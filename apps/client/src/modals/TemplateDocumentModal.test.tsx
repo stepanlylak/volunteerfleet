@@ -198,8 +198,13 @@ describe('TemplateDocumentModal', () => {
     const print = vi
       .spyOn((screen.getByTitle('Перегляд документа') as HTMLIFrameElement).contentWindow!, 'print')
       .mockImplementation(() => {});
+    let printedTitle = '';
+    print.mockImplementation(() => {
+      printedTitle = document.title;
+    });
     fireEvent.click(screen.getByRole('button', { name: /Друк/ }));
     expect(print).toHaveBeenCalled();
+    expect(printedTitle).toBe('Акт приймання-передачі');
     expect(create.mutateAsync).not.toHaveBeenCalled();
   });
 
