@@ -302,29 +302,15 @@ export function DocumentDetailsModal({
         </div>
         <div className="doc-viewer__actions">{actions}</div>
         <Facts doc={doc!} />
-        <div className="doc-viewer__footer">
-          {hasMultiple ? (
-            <div className="doc-viewer__pager">
-              <Button icon={<LeftOutlined />} onClick={handlePrev} aria-label="Попередній" />
-              <Typography.Text>
-                {currentIndex + 1} з {documents.length}
-              </Typography.Text>
-              <Button icon={<RightOutlined />} onClick={handleNext} aria-label="Наступний" />
-            </div>
-          ) : (
-            <span />
-          )}
-          {!isMobile && (
-            <Tooltip title={isFullscreen ? 'Вийти з повноекранного режиму' : 'На весь екран'}>
-              <Button
-                type="text"
-                icon={isFullscreen ? <FullscreenExitOutlined /> : <FullscreenOutlined />}
-                onClick={() => setIsFullscreen((prev) => !prev)}
-                aria-label={isFullscreen ? 'Вийти з повноекрану' : 'Повноекранний режим'}
-              />
-            </Tooltip>
-          )}
-        </div>
+        {hasMultiple && (
+          <div className="doc-viewer__pager">
+            <Button icon={<LeftOutlined />} onClick={handlePrev} aria-label="Попередній" />
+            <Typography.Text>
+              {currentIndex + 1} з {documents.length}
+            </Typography.Text>
+            <Button icon={<RightOutlined />} onClick={handleNext} aria-label="Наступний" />
+          </div>
+        )}
       </aside>
       <section
         className={`doc-viewer__stage${stageVariant ? ` doc-viewer__stage--${stageVariant}` : ''}`}
@@ -338,8 +324,23 @@ export function DocumentDetailsModal({
   return (
     <Modal
       open={open}
-      // The title row keeps the close button off the preview's own toolbar.
-      title={hasMultiple ? 'Документи групи' : 'Документ'}
+      // The title row keeps the close button off the preview's own toolbar
+      // and holds the fullscreen toggle right next to it.
+      title={
+        <div className="doc-viewer__header">
+          <span>{hasMultiple ? 'Документи групи' : 'Документ'}</span>
+          {!isMobile && (
+            <Tooltip title={isFullscreen ? 'Вийти з повноекранного режиму' : 'На весь екран'}>
+              <Button
+                type="text"
+                icon={isFullscreen ? <FullscreenExitOutlined /> : <FullscreenOutlined />}
+                onClick={() => setIsFullscreen((prev) => !prev)}
+                aria-label={isFullscreen ? 'Вийти з повноекрану' : 'Повноекранний режим'}
+              />
+            </Tooltip>
+          )}
+        </div>
+      }
       onCancel={onClose}
       footer={null}
       width={isFullscreen ? 'calc(100vw - 16px)' : 1120}

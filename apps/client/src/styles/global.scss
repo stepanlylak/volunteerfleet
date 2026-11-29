@@ -1299,18 +1299,30 @@ body {
     }
   }
 
-  &__footer {
+  // Sits left of the modal's close button, which antd positions absolutely.
+  &__header {
     display: flex;
     align-items: center;
     justify-content: space-between;
     gap: 8px;
-    margin-top: auto;
+    padding-right: 32px;
+    font-weight: 600;
+
+    // Same size as the close button and centred on it (antd sets the close button 4px above
+    // the title's middle); the negative margins keep the title row height unchanged.
+    .ant-btn {
+      width: 36px;
+      height: 36px;
+      margin-block: -12px -4px;
+      color: rgba(0, 0, 0, 0.45);
+    }
   }
 
   &__pager {
     display: flex;
     align-items: center;
     gap: 10px;
+    margin-top: auto;
   }
 
   &__stage {
