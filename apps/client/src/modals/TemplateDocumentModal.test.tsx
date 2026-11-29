@@ -1,5 +1,6 @@
 import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import type {
+  DocumentResponse,
   DocumentTemplateDetailsResponse,
   DocumentTemplateVersionResponse,
   VehicleResponse,
@@ -17,7 +18,11 @@ const hooks = vi.hoisted(() => ({
 }));
 vi.mock('../hooks/useDocumentTemplates', () => hooks);
 const create = vi.hoisted(() => ({ mutateAsync: vi.fn(), isPending: false }));
-vi.mock('../hooks/useDocuments', () => ({ useCreateTemplateDocument: () => create }));
+const update = vi.hoisted(() => ({ mutateAsync: vi.fn(), isPending: false }));
+vi.mock('../hooks/useDocuments', () => ({
+  useCreateTemplateDocument: () => create,
+  useUpdateTemplateDocument: () => update,
+}));
 
 import { TemplateDocumentModal } from './TemplateDocumentModal';
 
@@ -108,9 +113,11 @@ const previewText = () =>
 beforeEach(() => {
   orgRole = 'coordinator';
   create.mutateAsync.mockReset().mockResolvedValue({});
+  update.mutateAsync.mockReset().mockResolvedValue({});
   hooks.useDocumentTemplates.mockReturnValue({ data: { items: [details] }, isLoading: false });
   hooks.useDocumentTemplate.mockImplementation((id?: string) => ({
     data: id === 'tpl-1' ? details : undefined,
+    isError: false,
   }));
   hooks.useDocumentTemplateVersion.mockImplementation((_id?: string, versionId?: string) => ({
     data: versionId ? versions[versionId] : undefined,
@@ -202,5 +209,87 @@ describe('TemplateDocumentModal', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Скасувати' }));
     expect((await screen.findAllByText('Закрити без збереження?')).length).toBeGreaterThan(0);
     expect(onClose).not.toHaveBeenCalled();
+  });
+});
+
+describe('TemplateDocumentModal editing a saved document', () => {
+  // Saved on version 1 with an older VIN; the vehicle has changed since.
+  const saved = {
+    id: 'doc-1',
+    name: 'Акт №7',
+    kind: 'template',
+    templateVersionId: 'ver-1',
+    templateVersion: {
+      id: 'ver-1',
+      version: 2026112901,
+      templateId: 'tpl-1',
+      templateName: 'Акт приймання-передачі',
+    },
+    fieldValues: { vehicle: { vin: 'OLDVIN' }, custom: { act_number: '7' } },
+    createdBy: user,
+  } as unknown as DocumentResponse;
+
+  function renderEdit() {
+    const onClose = vi.fn();
+    render(
+      <MemoryRouter>
+        <TemplateDocumentModal open vehicle={vehicle} document={saved} onClose={onClose} />
+      </MemoryRouter>,
+    );
+    return { onClose };
+  }
+
+  it('starts from the snapshot and highlights what changed in the vehicle', async () => {
+    renderEdit();
+    expect(screen.getByText('Редагувати документ')).toBeInTheDocument();
+    expect(screen.getByLabelText('Назва документа')).toHaveValue('Акт №7');
+    expect(await screen.findByLabelText('Номер акта')).toHaveValue('7');
+    expect(screen.getByRole('combobox', { name: 'Шаблон' })).toBeDisabled();
+    const vin = screen.getByTestId('vehicle-vin');
+    expect(vin).toHaveAttribute('data-changed', 'true');
+    expect(vin).toHaveTextContent('OLDVIN');
+    expect(vin).toHaveTextContent('Зараз в авто: VIN1');
+    await waitFor(() => expect(previewText()).toBe('OLDVIN №7'));
+  });
+
+  it('updates the vehicle data and saves through the template update', async () => {
+    const { onClose } = renderEdit();
+    await screen.findByLabelText('Номер акта');
+    fireEvent.click(screen.getByRole('button', { name: 'Оновити всі' }));
+    await waitFor(() => expect(previewText()).toBe('VIN1 №7'));
+    await act(async () => fireEvent.click(screen.getByRole('button', { name: /Зберегти/ })));
+    expect(update.mutateAsync).toHaveBeenCalledWith({
+      id: 'doc-1',
+      dto: {
+        name: 'Акт №7',
+        templateVersionId: 'ver-1',
+        fieldValues: { vehicle: { vin: 'VIN1' }, custom: { act_number: '7' } },
+      },
+    });
+    expect(onClose).toHaveBeenCalled();
+  });
+
+  it('switches to another version of the same template keeping the values', async () => {
+    renderEdit();
+    await screen.findByLabelText('Номер акта');
+    await pick('Версія', '2026112902 (найсвіжіша)');
+    expect(await screen.findByLabelText('Отримувач')).toHaveValue('ЗСУ');
+    expect(screen.getByLabelText('Номер акта')).toHaveValue('7');
+  });
+
+  it('keeps editing possible but locks the version when the template was deleted', async () => {
+    hooks.useDocumentTemplate.mockImplementation(() => ({ data: undefined, isError: true }));
+    renderEdit();
+    expect(
+      screen.getByText(
+        'Шаблон цього документа видалено: дані можна редагувати, але версію змінити не можна',
+      ),
+    ).toBeInTheDocument();
+    expect(screen.getByRole('combobox', { name: 'Версія' })).toBeDisabled();
+    fireEvent.change(await screen.findByLabelText('Номер акта'), { target: { value: '8' } });
+    await act(async () => fireEvent.click(screen.getByRole('button', { name: /Зберегти/ })));
+    expect(update.mutateAsync).toHaveBeenCalledWith(
+      expect.objectContaining({ dto: expect.objectContaining({ templateVersionId: 'ver-1' }) }),
+    );
   });
 });
