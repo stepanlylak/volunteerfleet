@@ -310,7 +310,7 @@ export function TemplateDocumentModal({
             </Button>
             <Button
               icon={<PrinterOutlined />}
-              onClick={() => rendererRef.current?.print()}
+              onClick={() => rendererRef.current?.print(name.trim() || template?.name)}
               disabled={!ready}
             >
               Друк

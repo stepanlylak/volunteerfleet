@@ -230,7 +230,11 @@ export function TemplateVersionEditorModal({
       <Space wrap>
         <Button
           icon={<PrinterOutlined />}
-          onClick={() => rendererRef.current?.print()}
+          onClick={() =>
+            rendererRef.current?.print(
+              version ? `${templateName} — версія ${version.version}` : templateName,
+            )
+          }
           disabled={!version}
         >
           {!isMobile && 'Друк'}

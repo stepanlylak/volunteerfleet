@@ -1,7 +1,7 @@
 import { act, render, screen, waitFor } from '@testing-library/react';
 import { createRef } from 'react';
 import { beforeAll, describe, expect, it, vi } from 'vitest';
-import { DocumentRenderer, type DocumentRendererHandle } from './DocumentRenderer';
+import { DocumentRenderer, toPrintTitle, type DocumentRendererHandle } from './DocumentRenderer';
 
 beforeAll(() => {
   vi.stubGlobal(
@@ -99,5 +99,38 @@ describe('DocumentRenderer', () => {
     act(() => ref.current!.print());
     expect(body.innerHTML).toBe('<p>новий</p>');
     expect(print).toHaveBeenCalledTimes(1);
+  });
+
+  it('names the printed document so a saved PDF gets that file name', async () => {
+    const ref = createRef<DocumentRendererHandle>();
+    render(<DocumentRenderer ref={ref} body="<p>акт</p>" context={{}} />);
+    await renderedBody();
+    document.title = 'VolunteerFleet';
+    const titlesDuringPrint: string[] = [];
+    vi.spyOn(frame().contentWindow!, 'print').mockImplementation(() => {
+      titlesDuringPrint.push(document.title, frame().contentDocument!.title);
+    });
+
+    act(() => ref.current!.print('Акт №7: BMW 530d / SZY2KT1'));
+    expect(titlesDuringPrint).toEqual(['Акт №7 BMW 530d SZY2KT1', 'Акт №7 BMW 530d SZY2KT1']);
+    expect(document.title).toBe('VolunteerFleet');
+  });
+
+  it('keeps the page title when printing without a name', async () => {
+    const ref = createRef<DocumentRendererHandle>();
+    render(<DocumentRenderer ref={ref} body="<p>акт</p>" context={{}} />);
+    await renderedBody();
+    document.title = 'VolunteerFleet';
+    const print = vi.spyOn(frame().contentWindow!, 'print').mockImplementation(() => {});
+    act(() => ref.current!.print('  '));
+    expect(print).toHaveBeenCalled();
+    expect(document.title).toBe('VolunteerFleet');
+  });
+});
+
+describe('toPrintTitle', () => {
+  it('drops characters that file names cannot contain and trims the result', () => {
+    expect(toPrintTitle(' Акт  "ФВ" <BMW>\n530d?* ')).toBe('Акт ФВ BMW 530d');
+    expect(toPrintTitle('x'.repeat(200))).toHaveLength(150);
   });
 });

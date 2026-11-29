@@ -11,13 +11,21 @@ import {
 import { parseTemplate, renderTemplate, type TemplateError } from '../../templates/engine';
 
 export interface DocumentRendererHandle {
-  print(): void;
+  // `title` becomes the file name the browser suggests when the print is saved as PDF.
+  print(title?: string): void;
 }
 
 interface DocumentRendererProps {
   body: string;
   context: Record<string, unknown>;
   debounceMs?: number;
+}
+
+// Characters that are not allowed in file names on common systems.
+const FILE_NAME_UNSAFE = /[\\/:*?"<>|]+/g;
+
+export function toPrintTitle(title: string): string {
+  return title.replace(FILE_NAME_UNSAFE, ' ').replace(/\s+/g, ' ').trim().slice(0, 150);
 }
 
 // A4 width (210mm ≈ 794px) plus the 16px screen margins around the body.
@@ -145,12 +153,29 @@ export const DocumentRenderer = forwardRef<DocumentRendererHandle, DocumentRende
     useImperativeHandle(
       ref,
       () => ({
-        print() {
+        print(title) {
           if (timer.current) {
             clearTimeout(timer.current);
             renderNow();
           }
-          iframeRef.current?.contentWindow?.print();
+          const frame = iframeRef.current;
+          const printWindow = frame?.contentWindow;
+          if (!printWindow) return;
+          const printTitle = title ? toPrintTitle(title) : '';
+          if (!printTitle || !frame.contentDocument) {
+            printWindow.print();
+            return;
+          }
+          // Browsers name the PDF after the document title; Chrome takes it from the top page even
+          // when an iframe is printed, so both titles are set and the page title is restored after.
+          frame.contentDocument.title = printTitle;
+          const pageTitle = document.title;
+          document.title = printTitle;
+          try {
+            printWindow.print();
+          } finally {
+            document.title = pageTitle;
+          }
         },
       }),
       [renderNow],

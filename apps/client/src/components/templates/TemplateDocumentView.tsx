@@ -58,7 +58,7 @@ export function TemplateDocumentView({ doc, maxHeight }: TemplateDocumentViewPro
   return (
     <Flex vertical gap={12}>
       <Space wrap>
-        <Button icon={<PrinterOutlined />} onClick={() => rendererRef.current?.print()}>
+        <Button icon={<PrinterOutlined />} onClick={() => rendererRef.current?.print(doc.name)}>
           Друк
         </Button>
         {canEdit && (
