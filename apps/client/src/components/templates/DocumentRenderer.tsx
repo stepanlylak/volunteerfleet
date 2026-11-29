@@ -133,12 +133,14 @@ export const DocumentRenderer = forwardRef<DocumentRendererHandle, DocumentRende
     useEffect(() => {
       const container = containerRef.current;
       if (!container) return;
+      // Also re-measures the content: a renderer inside a hidden tab measures as zero until shown.
       const observer = new ResizeObserver(([entry]) => {
         if (entry) setContainerWidth(entry.contentRect.width);
+        measure();
       });
       observer.observe(container);
       return () => observer.disconnect();
-    }, []);
+    }, [measure]);
 
     useImperativeHandle(
       ref,

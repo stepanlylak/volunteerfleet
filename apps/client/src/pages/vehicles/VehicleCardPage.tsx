@@ -70,6 +70,7 @@ import {
 } from '@volunteerfleet/shared';
 import { DocumentDetailsModal } from '../../modals/DocumentDetailsModal';
 import { DocumentFormModal } from '../../modals/DocumentFormModal';
+import { TemplateDocumentModal } from '../../modals/TemplateDocumentModal';
 import { DonationFormModal } from '../../modals/DonationFormModal';
 import { ExpenseFormModal } from '../../modals/ExpenseFormModal';
 import { StatusHistoryEditModal } from '../../modals/StatusHistoryEditModal';
@@ -480,6 +481,7 @@ export function VehicleCardPage() {
   const [expenseOpen, setExpenseOpen] = useState(false);
   const [editingExpense, setEditingExpense] = useState<ExpenseResponse | undefined>();
   const [docOpen, setDocOpen] = useState(false);
+  const [templateDocOpen, setTemplateDocOpen] = useState(false);
   const [groupEditOpen, setGroupEditOpen] = useState(false);
   const [editingGroupId, setEditingGroupId] = useState<string | undefined>();
   const [descriptionDraft, setDescriptionDraft] = useState('');
@@ -1190,9 +1192,18 @@ export function VehicleCardPage() {
                     ) : null}
                   </Space>
                   {canMutate && (
-                    <Button type="primary" icon={<PlusOutlined />} onClick={() => setDocOpen(true)}>
-                      Додати документ
-                    </Button>
+                    <Space wrap>
+                      <Button icon={<FileTextOutlined />} onClick={() => setTemplateDocOpen(true)}>
+                        Створити документ
+                      </Button>
+                      <Button
+                        type="primary"
+                        icon={<PlusOutlined />}
+                        onClick={() => setDocOpen(true)}
+                      >
+                        Додати документ
+                      </Button>
+                    </Space>
                   )}
                 </Space>
                 {isMobile ? (
@@ -1526,6 +1537,11 @@ export function VehicleCardPage() {
         />
       )}
       <DocumentFormModal open={docOpen} vehicleId={vehicle.id} onClose={() => setDocOpen(false)} />
+      <TemplateDocumentModal
+        open={templateDocOpen}
+        vehicle={vehicle}
+        onClose={() => setTemplateDocOpen(false)}
+      />
       {editingGroupId && (
         <GroupEditModal
           open={groupEditOpen}
