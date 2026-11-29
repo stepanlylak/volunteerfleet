@@ -1,5 +1,6 @@
 import {
   BadRequestException,
+  ConflictException,
   ForbiddenException,
   Inject,
   Injectable,
@@ -21,12 +22,16 @@ import type {
   DocumentUserInfo,
   JwtPayload,
   OrgRole,
+  TemplateDocumentCreate,
+  TemplateDocumentUpdate,
 } from '@volunteerfleet/shared';
 import type { Database } from '../../db/client.js';
 import { DB } from '../../db/db.module.js';
 import {
   documentGroups,
   documents,
+  documentTemplates,
+  documentTemplateVersions,
   donations,
   expenses,
   users,
@@ -35,6 +40,11 @@ import {
 } from '../../db/schema/index.js';
 import { StorageService } from '../../storage/storage.service.js';
 import { decodeUploadFileName } from '../../common/utils/decode-upload-filename.js';
+import {
+  templateVersionRelation,
+  toTemplateDocumentFields,
+  type TemplateVersionRelationRow,
+} from './template-document-fields.js';
 
 export const ALLOWED_MIME_TYPES = [
   'application/pdf',
@@ -60,6 +70,7 @@ interface SortItem {
 
 type DocumentRow = typeof documents.$inferSelect & {
   vehicle?: Pick<typeof vehicles.$inferSelect, 'id' | 'identifier' | 'brand' | 'model'> | null;
+  templateVersion?: TemplateVersionRelationRow | null;
   group?:
     | (Pick<typeof documentGroups.$inferSelect, 'id' | 'name'> & {
         expenses?: { id: string }[];
@@ -276,6 +287,8 @@ export class DocumentsService {
     });
     if (!existing) throw new NotFoundException(`Document ${id} not found`);
     this.assertOwner(existing.createdBy, user);
+    if (existing.kind === 'template')
+      throw new BadRequestException('TEMPLATE_DOCUMENT_FILE_CANNOT_BE_UPDATED');
     if (existing.kind !== 'upload')
       throw new BadRequestException('LINK_DOCUMENT_FILE_CANNOT_BE_UPDATED');
     if (!file) throw new BadRequestException('FILE_REQUIRED');
@@ -351,6 +364,95 @@ export class DocumentsService {
     return this.findById(row.id, organizationId);
   }
 
+  async createFromTemplate(
+    input: TemplateDocumentCreate,
+    userId: string,
+    organizationId: string,
+  ): Promise<DocumentResponse> {
+    if (input.vehicleId) {
+      const vehicle = await this.db.query.vehicles.findFirst({
+        where: and(eq(vehicles.id, input.vehicleId), eq(vehicles.organizationId, organizationId)),
+      });
+      if (!vehicle) {
+        throw new NotFoundException(`Vehicle ${input.vehicleId} not found in this organization`);
+      }
+    }
+    if (input.groupId) {
+      await this.assertGroupInOrg(input.groupId, organizationId);
+    }
+    await this.findActiveTemplateVersion(input.templateVersionId, organizationId);
+
+    const inserted = await this.db
+      .insert(documents)
+      .values({
+        organizationId,
+        name: input.name,
+        kind: 'template',
+        templateVersionId: input.templateVersionId,
+        fieldValues: input.fieldValues,
+        vehicleId: input.vehicleId ?? null,
+        groupId: input.groupId ?? null,
+        createdBy: userId,
+        updatedBy: userId,
+      })
+      .returning({ id: documents.id });
+
+    const row = inserted[0];
+    if (!row) throw new Error('Insert returned no rows');
+    return this.findById(row.id, organizationId);
+  }
+
+  // The version may only change within the same template.
+  async updateTemplate(
+    id: string,
+    input: TemplateDocumentUpdate,
+    user: JwtPayload,
+    organizationId: string,
+  ): Promise<DocumentResponse> {
+    const existing = await this.db.query.documents.findFirst({
+      where: and(
+        eq(documents.id, id),
+        eq(documents.organizationId, organizationId),
+        isNull(documents.deletedAt),
+      ),
+      with: { templateVersion: { columns: { templateId: true } } },
+    });
+    if (!existing) throw new NotFoundException(`Document ${id} not found`);
+    this.assertOwner(existing.createdBy, user);
+    if (existing.kind !== 'template') {
+      throw new ConflictException({
+        code: 'NOT_A_TEMPLATE_DOCUMENT',
+        message: 'Only template documents can be updated here',
+      });
+    }
+
+    const updateValues: Partial<typeof documents.$inferInsert> = {
+      updatedBy: user.sub,
+      updatedAt: new Date(),
+    };
+    if (input.name !== undefined) updateValues.name = input.name;
+    if (input.fieldValues !== undefined) updateValues.fieldValues = input.fieldValues;
+    if (
+      input.templateVersionId !== undefined &&
+      input.templateVersionId !== existing.templateVersionId
+    ) {
+      const version = await this.findActiveTemplateVersion(input.templateVersionId, organizationId);
+      if (version.templateId !== existing.templateVersion?.templateId) {
+        throw new BadRequestException({
+          code: 'TEMPLATE_VERSION_FROM_ANOTHER_TEMPLATE',
+          message: 'The new version must belong to the same template',
+        });
+      }
+      updateValues.templateVersionId = input.templateVersionId;
+    }
+
+    await this.db
+      .update(documents)
+      .set(updateValues)
+      .where(and(eq(documents.id, id), eq(documents.organizationId, organizationId)));
+    return this.findById(id, organizationId);
+  }
+
   async getDownload(
     id: string,
     organizationId: string,
@@ -372,6 +474,12 @@ export class DocumentsService {
       ),
     });
     if (!doc) throw new NotFoundException(`Document ${id} not found`);
+    if (doc.kind === 'template') {
+      throw new ConflictException({
+        code: 'TEMPLATE_DOCUMENT_HAS_NO_FILE',
+        message: 'Template documents are rendered in the app and have no file to download',
+      });
+    }
     if (doc.kind === 'link') {
       if (!doc.url) throw new NotFoundException(`Document ${id} has no URL`);
       return { kind: 'link', url: doc.url };
@@ -624,6 +732,28 @@ export class DocumentsService {
     ))`;
   }
 
+  // A version is usable for new or re-versioned documents only while its template is not deleted.
+  private async findActiveTemplateVersion(
+    versionId: string,
+    organizationId: string,
+  ): Promise<{ id: string; templateId: string }> {
+    const [version] = await this.db
+      .select({ id: documentTemplateVersions.id, templateId: documentTemplateVersions.templateId })
+      .from(documentTemplateVersions)
+      .innerJoin(documentTemplates, eq(documentTemplates.id, documentTemplateVersions.templateId))
+      .where(
+        and(
+          eq(documentTemplateVersions.id, versionId),
+          eq(documentTemplates.organizationId, organizationId),
+          isNull(documentTemplates.deletedAt),
+        ),
+      );
+    if (!version) {
+      throw new NotFoundException(`Document template version ${versionId} not found`);
+    }
+    return version;
+  }
+
   private async assertGroupInOrg(groupId: string, organizationId: string): Promise<void> {
     const group = await this.db.query.documentGroups.findFirst({
       where: and(eq(documentGroups.id, groupId), eq(documentGroups.organizationId, organizationId)),
@@ -636,6 +766,7 @@ export class DocumentsService {
   private responseRelations() {
     return {
       vehicle: { columns: { id: true, identifier: true, brand: true, model: true } },
+      templateVersion: templateVersionRelation,
       group: {
         columns: { id: true, name: true },
         with: {
@@ -686,6 +817,7 @@ export class DocumentsService {
             donationIds: row.group.donations?.map((donation) => donation.id) ?? [],
           }
         : null,
+      ...toTemplateDocumentFields(row),
       createdBy: this.toUserInfo(row.createdByUser),
       updatedBy: this.toUserInfo(row.updatedByUser),
       createdAt: row.createdAt.toISOString(),

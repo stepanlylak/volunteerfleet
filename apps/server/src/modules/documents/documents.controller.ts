@@ -30,6 +30,8 @@ import type {
   DocumentUploadMetadata,
   DocumentUploadReplaceMetadata,
   JwtPayload,
+  TemplateDocumentCreate,
+  TemplateDocumentUpdate,
 } from '@volunteerfleet/shared';
 import {
   documentLinkCreateSchema,
@@ -38,6 +40,8 @@ import {
   documentUploadMetadataSchema,
   documentUploadReplaceMetadataSchema,
   idParamSchema,
+  templateDocumentCreateSchema,
+  templateDocumentUpdateSchema,
   type IdParam,
 } from '@volunteerfleet/shared';
 import type { Env } from '../../config/env.schema.js';
@@ -126,6 +130,29 @@ export class DocumentsController {
     if (!user) throw new Error('User required');
     if (!user.activeOrgId) throw new ForbiddenException('NO_ACTIVE_ORG');
     return this.service.createLink(dto, user.sub, user.activeOrgId);
+  }
+
+  @Post('template')
+  @OrgRoles('coordinator', 'volunteer')
+  createFromTemplate(
+    @Body(new ZodValidationPipe(templateDocumentCreateSchema)) dto: TemplateDocumentCreate,
+    @CurrentUser() user: JwtPayload | undefined,
+  ): Promise<DocumentResponse> {
+    if (!user) throw new Error('User required');
+    if (!user.activeOrgId) throw new ForbiddenException('NO_ACTIVE_ORG');
+    return this.service.createFromTemplate(dto, user.sub, user.activeOrgId);
+  }
+
+  @Patch(':id/template')
+  @OrgRoles('coordinator', 'volunteer')
+  updateTemplate(
+    @Param(new ZodValidationPipe(idParamSchema)) params: IdParam,
+    @Body(new ZodValidationPipe(templateDocumentUpdateSchema)) dto: TemplateDocumentUpdate,
+    @CurrentUser() user: JwtPayload | undefined,
+  ): Promise<DocumentResponse> {
+    if (!user) throw new Error('User required');
+    if (!user.activeOrgId) throw new ForbiddenException('NO_ACTIVE_ORG');
+    return this.service.updateTemplate(params.id, dto, user, user.activeOrgId);
   }
 
   @Get(':id')
