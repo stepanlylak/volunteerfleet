@@ -123,7 +123,7 @@ describe('TemplateVersionEditorModal', () => {
     await renderEditor();
     expect(textarea().value).toBe(BODY);
     expect(screen.getByText(/версія 2026112901/)).toBeInTheDocument();
-    expect(screen.getByText('Помилок і попереджень немає')).toBeInTheDocument();
+    expect(screen.getByLabelText('Помилок і попереджень немає')).toBeInTheDocument();
   });
 
   it('updates checks while typing and blocks saving on errors', async () => {
@@ -131,7 +131,9 @@ describe('TemplateVersionEditorModal', () => {
     expect(button(/Зберегти/)).toBeDisabled();
 
     fireEvent.change(textarea(), { target: { value: `${BODY}{{ custom.x }}` } });
-    expect(await screen.findByText(/custom\.x не оголошено в схемі/)).toBeInTheDocument();
+    const status = await screen.findByLabelText('Перевірка шаблону — помилок: 1');
+    fireEvent.mouseEnter(status);
+    expect(await screen.findByText(/Рядок 1: custom\.x не оголошено в схемі/)).toBeInTheDocument();
     expect(button(/Зберегти/)).toBeDisabled();
     expect(button(/Нова версія/)).toBeDisabled();
 
@@ -191,5 +193,22 @@ describe('TemplateVersionEditorModal', () => {
     const { onClose } = await renderEditor();
     fireEvent.click(screen.getByLabelText('Закрити редактор'));
     expect(onClose).toHaveBeenCalled();
+  });
+
+  it('shows an amber status for warnings only', async () => {
+    await renderEditor();
+    // Declared but unused: a warning that does not block saving.
+    fireEvent.change(textarea(), {
+      target: {
+        value: BODY.replace(
+          '[{"key":"vin","type":"string"}]',
+          '[{"key":"vin","type":"string"},{"key":"year","type":"integer"}]',
+        ),
+      },
+    });
+    const status = await screen.findByLabelText('Перевірка шаблону — попереджень: 1');
+    fireEvent.mouseEnter(status);
+    expect(await screen.findByText(/vehicle\.year оголошено в схемі/)).toBeInTheDocument();
+    await waitFor(() => expect(button(/Зберегти/)).toBeEnabled());
   });
 });

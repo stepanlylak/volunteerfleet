@@ -1497,3 +1497,70 @@ body {
     border-top: 1px solid $vf-border;
   }
 }
+
+// ---------- Template version editor (TemplateVersionEditorModal) ----------
+
+.doc-viewer--version {
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+}
+
+.doc-version {
+  &__code {
+    min-width: 0;
+    min-height: 0;
+  }
+
+  &__preview {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    min-width: 0;
+    min-height: 0;
+
+    .doc-viewer__stage {
+      flex: 1;
+    }
+  }
+
+  &__header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    padding-right: 32px;
+  }
+
+  &__title {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    flex: 1;
+    min-width: 0;
+    white-space: nowrap;
+  }
+
+  &__name.ant-typography {
+    min-width: 0;
+    font-size: 16px;
+  }
+
+  &__buttons {
+    flex: none;
+  }
+
+  &__status {
+    font-size: 16px;
+    cursor: help;
+  }
+
+  &__issues {
+    margin: 0;
+    padding-left: 16px;
+  }
+}
+
+@media (max-width: 767.98px) {
+  .doc-version__code {
+    height: 360px;
+  }
+}

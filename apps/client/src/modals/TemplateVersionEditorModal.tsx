@@ -1,4 +1,5 @@
 import {
+  CheckCircleFilled,
   CloseOutlined,
   CloseCircleFilled,
   CopyOutlined,
@@ -6,18 +7,7 @@ import {
   SaveOutlined,
   WarningFilled,
 } from '@ant-design/icons';
-import {
-  Alert,
-  Button,
-  Flex,
-  Modal,
-  Select,
-  Skeleton,
-  Space,
-  Tooltip,
-  Typography,
-  message,
-} from 'antd';
+import { Alert, Button, Modal, Select, Skeleton, Space, Tooltip, Typography, message } from 'antd';
 import type { VehicleResponse } from '@volunteerfleet/shared';
 import { lazy, Suspense, useDeferredValue, useEffect, useMemo, useRef, useState } from 'react';
 import {
@@ -98,31 +88,51 @@ function vehicleLabel(vehicle: VehicleResponse): string {
   return `${vehicle.identifier} · ${vehicle.brand} ${vehicle.model}`;
 }
 
-function IssueList({ issues }: { issues: EditorIssue[] }) {
+// One icon next to the version: green when clean, red when there are errors, amber for warnings only.
+// The tooltip lists every message with its line.
+function CheckStatus({ issues }: { issues: EditorIssue[] }) {
   if (issues.length === 0) {
-    return <Typography.Text type="success">Помилок і попереджень немає</Typography.Text>;
+    return (
+      <Tooltip title="Помилок і попереджень немає">
+        <CheckCircleFilled
+          className="doc-version__status"
+          style={{ color: '#52c41a' }}
+          aria-label="Помилок і попереджень немає"
+          tabIndex={0}
+        />
+      </Tooltip>
+    );
   }
+  const errors = issues.filter((issue) => issue.level === 'error').length;
+  const warnings = issues.length - errors;
+  const summary = [
+    errors > 0 ? `помилок: ${errors}` : null,
+    warnings > 0 ? `попереджень: ${warnings}` : null,
+  ]
+    .filter(Boolean)
+    .join(', ');
+  const Icon = errors > 0 ? CloseCircleFilled : WarningFilled;
   return (
-    <ul aria-label="Перевірка шаблону" style={{ listStyle: 'none', margin: 0, padding: 0 }}>
-      {issues.map((issue, index) => (
-        <li
-          key={index}
-          style={{ display: 'flex', gap: 8, alignItems: 'baseline', padding: '2px 0' }}
-        >
-          {issue.level === 'error' ? (
-            <CloseCircleFilled style={{ color: '#ff4d4f' }} aria-label="Помилка" />
-          ) : (
-            <WarningFilled style={{ color: '#faad14' }} aria-label="Попередження" />
-          )}
-          <Typography.Text>
-            {issue.line !== undefined && (
-              <Typography.Text type="secondary">Рядок {issue.line}: </Typography.Text>
-            )}
-            {issue.message}
-          </Typography.Text>
-        </li>
-      ))}
-    </ul>
+    <Tooltip
+      overlayStyle={{ maxWidth: 520 }}
+      title={
+        <ul className="doc-version__issues">
+          {issues.map((issue, index) => (
+            <li key={index}>
+              {issue.line !== undefined && `Рядок ${issue.line}: `}
+              {issue.message}
+            </li>
+          ))}
+        </ul>
+      }
+    >
+      <Icon
+        className="doc-version__status"
+        style={{ color: errors > 0 ? '#ff4d4f' : '#faad14' }}
+        aria-label={`Перевірка шаблону — ${summary}`}
+        tabIndex={0}
+      />
+    </Tooltip>
   );
 }
 
@@ -232,14 +242,18 @@ export function TemplateVersionEditorModal({
 
   const blockedReason = errorCount > 0 ? 'Спершу виправте помилки шаблону' : undefined;
 
+  // One line: only the template name is cut, so version, status and buttons never wrap.
   const header = (
-    <Flex wrap gap={8} align="center" justify="space-between" style={{ paddingRight: 32 }}>
-      <Typography.Title level={5} style={{ margin: 0 }}>
-        {templateName}
-        {version && <Typography.Text type="secondary"> · версія {version.version}</Typography.Text>}
-        {dirty && <Typography.Text type="warning"> · не збережено</Typography.Text>}
-      </Typography.Title>
-      <Space wrap>
+    <div className="doc-version__header">
+      <div className="doc-version__title">
+        <Typography.Text strong className="doc-version__name" ellipsis={{ tooltip: templateName }}>
+          {templateName}
+        </Typography.Text>
+        {version && <Typography.Text type="secondary">· версія {version.version}</Typography.Text>}
+        {version && <CheckStatus issues={issues} />}
+        {dirty && <Typography.Text type="warning">· не збережено</Typography.Text>}
+      </div>
+      <Space className="doc-version__buttons">
         <Button
           icon={<PrinterOutlined />}
           onClick={() =>
@@ -273,7 +287,7 @@ export function TemplateVersionEditorModal({
           </Button>
         </Tooltip>
       </Space>
-    </Flex>
+    </div>
   );
 
   return (
@@ -283,9 +297,8 @@ export function TemplateVersionEditorModal({
       onCancel={close}
       closeIcon={<CloseOutlined aria-label="Закрити редактор" />}
       footer={null}
-      width="100vw"
-      style={{ top: 0, maxWidth: '100vw', margin: 0, paddingBottom: 0 }}
-      styles={{ body: { height: 'calc(100vh - 110px)', overflow: 'hidden' } }}
+      width="calc(100vw - 16px)"
+      style={{ top: 8, maxWidth: 'calc(100vw - 16px)', paddingBottom: 0 }}
       destroyOnClose
       maskClosable={false}
     >
@@ -293,23 +306,19 @@ export function TemplateVersionEditorModal({
       {isLoading || !version ? (
         <Skeleton active />
       ) : (
-        <Flex vertical={isMobile} gap={16} style={{ height: '100%' }}>
-          <Flex vertical gap={8} style={{ flex: 1, minWidth: 0, minHeight: isMobile ? 360 : 0 }}>
-            <div style={{ flex: 1, minHeight: 0 }}>
-              <Suspense fallback={<Skeleton active />}>
-                <TemplateCodeEditor
-                  ariaLabel="Тіло шаблону"
-                  value={draft}
-                  onChange={setDraft}
-                  issues={issues}
-                />
-              </Suspense>
-            </div>
-            <div style={{ maxHeight: 180, overflow: 'auto' }}>
-              <IssueList issues={issues} />
-            </div>
-          </Flex>
-          <Flex vertical gap={8} style={{ flex: 1, minWidth: 0, minHeight: 0 }}>
+        // Same full-screen frame as the document viewer: code on the left, the document on the right.
+        <div className="doc-viewer doc-viewer--fullscreen doc-viewer--version">
+          <div className="doc-version__code">
+            <Suspense fallback={<Skeleton active />}>
+              <TemplateCodeEditor
+                ariaLabel="Тіло шаблону"
+                value={draft}
+                onChange={setDraft}
+                issues={issues}
+              />
+            </Suspense>
+          </div>
+          <div className="doc-version__preview">
             <Select
               showSearch
               optionFilterProp="label"
@@ -327,11 +336,11 @@ export function TemplateVersionEditorModal({
                 message="Перегляд без даних авто: в організації ще немає авто"
               />
             )}
-            <div style={{ flex: 1, overflow: 'auto' }}>
+            <section className="doc-viewer__stage doc-viewer__stage--sheet" aria-label="Перегляд">
               <DocumentRenderer ref={rendererRef} body={checkedDraft} context={context} />
-            </div>
-          </Flex>
-        </Flex>
+            </section>
+          </div>
+        </div>
       )}
     </Modal>
   );
