@@ -14,11 +14,12 @@ import {
   FullscreenOutlined,
   FullscreenExitOutlined,
 } from '@ant-design/icons';
-import type { DocumentKind, DocumentResponse } from '@volunteerfleet/shared';
+import type { DocumentResponse } from '@volunteerfleet/shared';
 import { useDocument } from '../hooks/useDocuments';
 import { useIsMobile } from '../hooks/useIsMobile';
 import { documentsApi } from '../api/documents.api';
 import { formatFileSize } from '../utils/format';
+import { DOCUMENT_KIND_LABELS } from '../utils/documentKind';
 import { TemplateDocumentView } from '../components/templates/TemplateDocumentView';
 
 interface DocumentDetailsModalProps {
@@ -28,12 +29,6 @@ interface DocumentDetailsModalProps {
   initialIndex?: number;
   onClose: () => void;
 }
-
-const DOCUMENT_KIND_LABELS: Record<DocumentKind, string> = {
-  upload: 'Файл',
-  link: 'Посилання',
-  template: 'Шаблон',
-};
 
 function formatDate(dateStr: string): string {
   return new Date(dateStr).toLocaleString('uk-UA', {

@@ -66,4 +66,42 @@ describe('StatusHistoryGroupLinks', () => {
 
     expect(screen.getByTestId('preview-modal')).toHaveTextContent('1 documents');
   });
+
+  it('opens a group that holds a template document', () => {
+    const group: DocumentGroupResponse = {
+      id: 'group-2',
+      name: 'Акт',
+      vehicleId: 'veh-1',
+      expenseIds: [],
+      donationIds: [],
+      documents: [
+        createDocument({
+          id: 'doc-2',
+          name: 'Акт №7',
+          kind: 'template',
+          mimeType: null,
+          sizeBytes: null,
+          templateVersionId: 'ver-1',
+          templateVersion: {
+            id: 'ver-1',
+            version: 2026112901,
+            templateId: 'tpl-1',
+            templateName: 'Акт',
+          },
+          fieldValues: { vehicle: {}, custom: {} },
+        }),
+      ],
+      createdBy: { id: 'user-1', fullName: 'Test User' },
+      updatedBy: { id: 'user-1', fullName: 'Test User' },
+      createdAt: '2024-01-01T00:00:00Z',
+      updatedAt: '2024-01-01T00:00:00Z',
+    };
+    mockUseDocumentGroup.mockReturnValue({ data: group, isLoading: false } as ReturnType<
+      typeof useDocumentGroup
+    >);
+
+    render(<StatusHistoryGroupLinks label="Акт" groupId="group-2" />);
+    fireEvent.click(screen.getByText(/Акт/));
+    expect(screen.getByTestId('preview-modal')).toHaveTextContent('1 documents');
+  });
 });

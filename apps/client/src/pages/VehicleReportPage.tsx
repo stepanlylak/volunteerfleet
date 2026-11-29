@@ -23,6 +23,7 @@ import { VehicleStatusTag } from '../components/VehicleStatusTag';
 import { ReportSection } from '../components/reports/ReportSection';
 import { ReportToolbar } from '../components/reports/ReportToolbar';
 import { documentsApi } from '../api/documents.api';
+import { DOCUMENT_KIND_LABELS } from '../utils/documentKind';
 import { useVehicleReport } from '../hooks/useReports';
 import { formatCurrency, formatDate } from '../utils/format';
 
@@ -167,8 +168,13 @@ export function VehicleReportPage() {
             dataSource={data.documents}
             locale={{ emptyText: 'Документів немає' }}
             renderItem={(doc) => {
+              // A template document has no file or URL to link to.
               const href =
-                doc.kind === 'link' ? doc.url : documentsApi.getDownloadUrl(doc.id, doc.updatedAt);
+                doc.kind === 'link'
+                  ? doc.url
+                  : doc.kind === 'upload'
+                    ? documentsApi.getDownloadUrl(doc.id, doc.updatedAt)
+                    : null;
               return (
                 <List.Item>
                   <List.Item.Meta
@@ -183,7 +189,10 @@ export function VehicleReportPage() {
                     }
                     description={
                       <span>
-                        {doc.kind === 'upload' ? 'Файл' : 'Посилання'}
+                        {DOCUMENT_KIND_LABELS[doc.kind]}
+                        {doc.templateVersion
+                          ? ` · ${doc.templateVersion.templateName}, версія ${doc.templateVersion.version}`
+                          : ''}
                         {href ? ` · ${href}` : ''}
                       </span>
                     }
