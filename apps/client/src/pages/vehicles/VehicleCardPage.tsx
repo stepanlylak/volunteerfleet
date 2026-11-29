@@ -21,6 +21,7 @@ import {
   PaperClipOutlined,
   PictureOutlined,
   PlusOutlined,
+  ProfileOutlined,
   RollbackOutlined,
 } from '@ant-design/icons';
 import {
@@ -56,6 +57,7 @@ import dayjs from 'dayjs';
 import { useNavigate, useParams } from 'react-router-dom';
 import type {
   Currency,
+  DocumentKind,
   DocumentResponse,
   DonationResponse,
   ExpenseResponse,
@@ -69,6 +71,7 @@ import {
   vehicleUpdateSchema,
 } from '@volunteerfleet/shared';
 import { DocumentDetailsModal } from '../../modals/DocumentDetailsModal';
+import { DOCUMENT_KIND_LABELS, DOCUMENT_KIND_TAG_COLORS } from '../../utils/documentKind';
 import { DocumentFormModal } from '../../modals/DocumentFormModal';
 import { TemplateDocumentModal } from '../../modals/TemplateDocumentModal';
 import { DonationFormModal } from '../../modals/DonationFormModal';
@@ -169,6 +172,12 @@ function buildDocumentTableRows(docs: DocumentResponse[]): DocTableRow[] {
   return rows;
 }
 
+function documentIconComponent(kind: DocumentKind, mimeType?: string | null) {
+  if (kind === 'link') return LinkOutlined;
+  if (kind === 'template') return ProfileOutlined;
+  return getFileTypeIconComponent(mimeType);
+}
+
 function getFileTypeIconComponent(mimeType?: string | null) {
   if (!mimeType) return FileOutlined;
   if (mimeType.startsWith('image/')) return FileImageOutlined;
@@ -238,14 +247,29 @@ function DocumentMobileCard({
   onOpen: () => void;
 }) {
   const isImage = row.kind === 'upload' && row.mimeType?.startsWith('image/');
-  const FileIcon = row.kind === 'link' ? LinkOutlined : getFileTypeIconComponent(row.mimeType);
+  const FileIcon = documentIconComponent(row.kind, row.mimeType);
   const actionItems: MenuProps['items'] = [
     {
       key: 'open',
-      icon: row.kind === 'upload' ? <DownloadOutlined /> : <LinkOutlined />,
-      label: row.kind === 'upload' ? 'Завантажити' : 'Відкрити посилання',
+      icon:
+        row.kind === 'upload' ? (
+          <DownloadOutlined />
+        ) : row.kind === 'template' ? (
+          <EyeOutlined />
+        ) : (
+          <LinkOutlined />
+        ),
+      label:
+        row.kind === 'upload'
+          ? 'Завантажити'
+          : row.kind === 'template'
+            ? 'Відкрити'
+            : 'Відкрити посилання',
       onClick: () => {
-        if (row.kind === 'upload') {
+        // A template document has no file or URL: it opens in the document preview.
+        if (row.kind === 'template') {
+          onOpen();
+        } else if (row.kind === 'upload') {
           window.open(
             documentsApi.getDownloadUrl(row.id, row.updatedAt),
             '_blank',
@@ -327,8 +351,8 @@ function DocumentMobileCard({
         </Dropdown>
       </div>
       <div className="doc-card__meta">
-        <Tag color={row.kind === 'upload' ? 'blue' : 'green'} style={{ marginInlineEnd: 0 }}>
-          {row.kind === 'upload' ? 'Файл' : 'Посилання'}
+        <Tag color={DOCUMENT_KIND_TAG_COLORS[row.kind]} style={{ marginInlineEnd: 0 }}>
+          {DOCUMENT_KIND_LABELS[row.kind]}
         </Tag>
         {row.sizeBytes ? <span>{(row.sizeBytes / 1024).toFixed(0)} KB</span> : null}
         <span>{formatDate(row.createdAt)}</span>
@@ -1262,10 +1286,7 @@ export function VehicleCardPage() {
                                 </Space>
                               );
                             }
-                            const FileIcon =
-                              r.kind === 'link'
-                                ? LinkOutlined
-                                : getFileTypeIconComponent(r.mimeType);
+                            const FileIcon = documentIconComponent(r.kind, r.mimeType);
                             return r.kind === 'upload' && r.mimeType?.startsWith('image/') ? (
                               <Space>
                                 <Image
@@ -1293,8 +1314,8 @@ export function VehicleCardPage() {
                             r.isGroup ? (
                               <Tag color="purple">Група</Tag>
                             ) : (
-                              <Tag color={r.kind === 'upload' ? 'blue' : 'green'}>
-                                {r.kind === 'upload' ? 'Файл' : 'Посилання'}
+                              <Tag color={DOCUMENT_KIND_TAG_COLORS[r.kind]}>
+                                {DOCUMENT_KIND_LABELS[r.kind]}
                               </Tag>
                             ),
                         },
@@ -1350,7 +1371,17 @@ export function VehicleCardPage() {
                             }
                             return (
                               <Flex justify="flex-end" gap="small">
-                                {r.kind === 'upload' ? (
+                                {r.kind === 'template' ? (
+                                  <Button
+                                    size="small"
+                                    icon={<EyeOutlined />}
+                                    aria-label="Відкрити документ"
+                                    onClick={(e) => {
+                                      e.stopPropagation();
+                                      openDocumentsPreview([r], 0);
+                                    }}
+                                  />
+                                ) : r.kind === 'upload' ? (
                                   <Button
                                     size="small"
                                     icon={<DownloadOutlined />}

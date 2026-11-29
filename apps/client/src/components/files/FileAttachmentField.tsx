@@ -22,6 +22,7 @@ import {
 } from 'antd';
 import type { RcFile } from 'antd/es/upload';
 import type { DocumentKind } from '@volunteerfleet/shared';
+import { DOCUMENT_KIND_LABELS, DOCUMENT_KIND_TAG_COLORS } from '../../utils/documentKind';
 import type { Dispatch, SetStateAction } from 'react';
 import { useState } from 'react';
 
@@ -136,7 +137,10 @@ export function FileAttachmentField({
   const selectedExistingItems = selectableExistingItems.filter(
     (item) => selectedExistingIds.includes(item.id) && !displayedExistingIds.has(item.id),
   );
-  const existingFileCount = visibleExistingItems.filter((item) => item.kind !== 'link').length;
+  // Links and template documents are not files, so they do not count towards the file limit.
+  const existingFileCount = visibleExistingItems.filter(
+    (item) => item.kind !== 'link' && item.kind !== 'template',
+  ).length;
   const canAddLinks = allowLinks && onNewLinksChange;
   const canSelectExisting = selectableExistingItems.length > 0 && onSelectedExistingIdsChange;
 
@@ -267,13 +271,9 @@ export function FileAttachmentField({
               <Tag color="purple" style={{ margin: 0 }}>
                 Група · {item.fileCount}
               </Tag>
-            ) : item.kind === 'link' ? (
-              <Tag color="green" style={{ margin: 0 }}>
-                Посилання
-              </Tag>
             ) : (
-              <Tag color="blue" style={{ margin: 0 }}>
-                Файл
+              <Tag color={DOCUMENT_KIND_TAG_COLORS[item.kind ?? 'upload']} style={{ margin: 0 }}>
+                {DOCUMENT_KIND_LABELS[item.kind ?? 'upload']}
               </Tag>
             )}
             {item.name}
@@ -591,6 +591,7 @@ function LocalImagePreview({ file }: { file: RcFile }) {
 
 function describeExistingItem(item: FileAttachmentExistingItem): string {
   if (item.kind === 'link') return item.url ?? 'Посилання';
+  if (item.kind === 'template') return 'Документ із шаблону';
   if (item.fileCount !== undefined && item.fileCount > 1) {
     const mod10 = item.fileCount % 10;
     const mod100 = item.fileCount % 100;
