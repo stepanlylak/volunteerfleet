@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { findSchemaSources, parseTemplate, renderTemplate, type ParsedTemplate } from './engine';
+import { findSchemaBlocks, parseTemplate, renderTemplate, type ParsedTemplate } from './engine';
 
 function parsed(body: string): ParsedTemplate {
   const result = parseTemplate(body);
@@ -38,16 +38,24 @@ describe('template engine', () => {
   });
 
   it('returns the raw schema source, including nested JSON braces', () => {
-    const sources = findSchemaSources(parsed(`<p></p>{% schema %}${SCHEMA}{% endschema %}`));
-    expect(sources).toEqual([SCHEMA]);
-    expect(JSON.parse(sources[0]!)).toHaveLength(1);
+    const blocks = findSchemaBlocks(parsed(`<p></p>{% schema %}${SCHEMA}{% endschema %}`));
+    expect(blocks.map((b) => b.source)).toEqual([SCHEMA]);
+    expect(JSON.parse(blocks[0]!.source)).toHaveLength(1);
   });
 
-  it('returns every top-level schema block and none for a template without one', () => {
-    expect(
-      findSchemaSources(parsed('{% schema %}[]{% endschema %}x{% schema %}[1]{% endschema %}')),
-    ).toEqual(['[]', '[1]']);
-    expect(findSchemaSources(parsed('<p>no schema</p>'))).toEqual([]);
+  it('returns where the schema source starts in the template', () => {
+    const [block] = findSchemaBlocks(parsed('<p>\n  {% schema %}[]{% endschema %}'));
+    expect(block).toMatchObject({ line: 2, col: 15, nested: false });
+  });
+
+  it('finds every schema block, marking those inside other tags as nested', () => {
+    const body =
+      '{% schema %}[]{% endschema %}{% if a %}{% for r in b %}{% schema %}[1]{% endschema %}{% endfor %}{% endif %}';
+    expect(findSchemaBlocks(parsed(body)).map((b) => [b.source, b.nested])).toEqual([
+      ['[]', false],
+      ['[1]', true],
+    ]);
+    expect(findSchemaBlocks(parsed('<p>no schema</p>'))).toEqual([]);
   });
 
   it('returns syntax errors with a position instead of throwing', () => {
