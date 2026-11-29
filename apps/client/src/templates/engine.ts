@@ -23,9 +23,23 @@ const SCHEMA_TAG = 'schema';
 // {% schema %}…{% endschema %}: the content is kept raw for the schema parser and renders as nothing.
 export class SchemaTag extends Tag {
   readonly source: string;
+  // 1-based position in the template where `source` starts.
+  readonly line: number;
+  readonly col: number;
 
   constructor(tagToken: TagToken, remainTokens: TopLevelToken[], liquid: Liquid) {
     super(tagToken, remainTokens, liquid);
+    let [line = 1, col = 1] = tagToken.getPosition();
+    for (const char of tagToken.getText()) {
+      if (char === '\n') {
+        line += 1;
+        col = 1;
+      } else {
+        col += 1;
+      }
+    }
+    this.line = line;
+    this.col = col;
     const parts: string[] = [];
     while (remainTokens.length) {
       const token = remainTokens.shift()!;
@@ -81,9 +95,33 @@ export function renderTemplate(
   }
 }
 
-// Raw contents of every top-level {% schema %} block, in document order.
-export function findSchemaSources(parsed: ParsedTemplate): string[] {
-  return parsed
-    .filter((node): node is SchemaTag => node instanceof SchemaTag)
-    .map((node) => node.source);
+export interface SchemaBlock {
+  source: string;
+  line: number;
+  col: number;
+  // Inside another tag ({% if %}, {% for %}, …) rather than at the top level.
+  nested: boolean;
+}
+
+// Every {% schema %} block of the template, in document order, including nested ones.
+export function findSchemaBlocks(parsed: ParsedTemplate): SchemaBlock[] {
+  const blocks: SchemaBlock[] = [];
+  const walk = (nodes: Template[], nested: boolean) => {
+    for (const node of nodes) {
+      if (node instanceof SchemaTag) {
+        blocks.push({ source: node.source, line: node.line, col: node.col, nested });
+        continue;
+      }
+      if (node.children) walk(childrenSync(node), true);
+    }
+  };
+  walk(parsed, false);
+  return blocks;
+}
+
+function childrenSync(node: Template): Template[] {
+  const iterator = node.children!(false, true);
+  let step = iterator.next();
+  while (!step.done) step = iterator.next();
+  return step.value;
 }
