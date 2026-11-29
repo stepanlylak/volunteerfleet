@@ -1,11 +1,11 @@
-import { useState, useEffect, useMemo } from 'react';
-import { Button, Modal, Space, Spin, Tag, Typography, Image } from 'antd';
+import { useState, useEffect, useMemo, type ReactNode } from 'react';
+import { Button, Image, Modal, Spin, Tag, Tooltip, Typography } from 'antd';
 import {
   LeftOutlined,
   RightOutlined,
   DownloadOutlined,
+  ExportOutlined,
   LinkOutlined,
-  PaperClipOutlined,
   FilePdfOutlined,
   FileWordOutlined,
   FileExcelOutlined,
@@ -19,7 +19,7 @@ import { useDocument } from '../hooks/useDocuments';
 import { useIsMobile } from '../hooks/useIsMobile';
 import { documentsApi } from '../api/documents.api';
 import { formatFileSize } from '../utils/format';
-import { DOCUMENT_KIND_LABELS } from '../utils/documentKind';
+import { DOCUMENT_KIND_LABELS, DOCUMENT_KIND_TAG_COLORS } from '../utils/documentKind';
 import { TemplateDocumentView } from '../components/templates/TemplateDocumentView';
 
 interface DocumentDetailsModalProps {
@@ -29,6 +29,20 @@ interface DocumentDetailsModalProps {
   initialIndex?: number;
   onClose: () => void;
 }
+
+const FORMAT_LABELS: Record<string, string> = {
+  'application/pdf': 'PDF',
+  'image/jpeg': 'JPEG',
+  'image/png': 'PNG',
+  'image/webp': 'WebP',
+  'image/heic': 'HEIC',
+  'application/msword': 'DOC',
+  'application/vnd.openxmlformats-officedocument.wordprocessingml.document': 'DOCX',
+  'application/vnd.ms-excel': 'XLS',
+  'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet': 'XLSX',
+  'text/plain': 'TXT',
+  'text/csv': 'CSV',
+};
 
 function formatDate(dateStr: string): string {
   return new Date(dateStr).toLocaleString('uk-UA', {
@@ -40,130 +54,164 @@ function formatDate(dateStr: string): string {
   });
 }
 
-function getFileIcon(mimeType?: string | null) {
-  if (mimeType === 'application/pdf') {
-    return <FilePdfOutlined style={{ fontSize: 48, color: '#ff4d4f', marginBottom: 16 }} />;
+function fileIcon(mimeType?: string | null) {
+  if (mimeType === 'application/pdf') return <FilePdfOutlined style={{ color: '#e5484d' }} />;
+  if (mimeType?.includes('word')) return <FileWordOutlined style={{ color: '#2563eb' }} />;
+  if (mimeType?.includes('excel') || mimeType?.includes('spreadsheet') || mimeType === 'text/csv') {
+    return <FileExcelOutlined style={{ color: '#16a34a' }} />;
   }
-  if (
-    mimeType === 'application/msword' ||
-    mimeType === 'application/vnd.openxmlformats-officedocument.wordprocessingml.document'
-  ) {
-    return <FileWordOutlined style={{ fontSize: 48, color: '#1677ff', marginBottom: 16 }} />;
-  }
-  if (
-    mimeType === 'application/vnd.ms-excel' ||
-    mimeType === 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' ||
-    mimeType === 'text/csv'
-  ) {
-    return <FileExcelOutlined style={{ fontSize: 48, color: '#52c41a', marginBottom: 16 }} />;
-  }
-  if (mimeType === 'text/plain') {
-    return <FileTextOutlined style={{ fontSize: 48, color: '#8c8c8c', marginBottom: 16 }} />;
-  }
-  return <FileOutlined style={{ fontSize: 48, color: '#8c8c8c', marginBottom: 16 }} />;
+  if (mimeType === 'text/plain') return <FileTextOutlined />;
+  return <FileOutlined />;
 }
 
-function DocumentContent({ doc, isFullscreen }: { doc: DocumentResponse; isFullscreen: boolean }) {
-  const downloadUrl = useMemo(
-    () => documentsApi.getDownloadUrl(doc.id, doc.updatedAt, 'inline'),
-    [doc.id, doc.updatedAt],
-  );
-  const attachmentUrl = useMemo(
-    () => documentsApi.getDownloadUrl(doc.id, doc.updatedAt, 'attachment'),
-    [doc.id, doc.updatedAt],
-  );
+const isImage = (doc: DocumentResponse) =>
+  doc.kind === 'upload' && !!doc.mimeType?.startsWith('image/');
+const isPdf = (doc: DocumentResponse) =>
+  doc.kind === 'upload' && doc.mimeType === 'application/pdf';
 
-  const contentHeight = isFullscreen ? 'calc(100vh - 260px)' : 400;
-
-  if (doc.kind === 'template') {
-    return (
-      <TemplateDocumentView doc={doc} maxHeight={isFullscreen ? 'calc(100vh - 300px)' : 480} />
-    );
+function Facts({ doc }: { doc: DocumentResponse }) {
+  const rows: [string, ReactNode][] = [];
+  if (doc.kind === 'upload' && doc.mimeType) {
+    rows.push(['Формат', FORMAT_LABELS[doc.mimeType] ?? doc.mimeType]);
   }
+  if (doc.sizeBytes != null) rows.push(['Розмір', formatFileSize(doc.sizeBytes)]);
+  if (doc.templateVersion) {
+    rows.push(['Шаблон', doc.templateVersion.templateName]);
+    rows.push(['Версія', doc.templateVersion.version]);
+  }
+  if (doc.kind === 'link' && doc.url) {
+    rows.push([
+      'Адреса',
+      <Typography.Link key="url" href={doc.url} target="_blank" rel="noopener noreferrer">
+        {doc.url}
+      </Typography.Link>,
+    ]);
+  }
+  if (doc.group?.name) rows.push(['Група', doc.group.name]);
+  rows.push(['Додано', formatDate(doc.createdAt)]);
+  rows.push(['Ким', doc.createdBy.fullName]);
 
-  // Link documents - don't embed, show URL + button
+  return (
+    <dl className="doc-viewer__facts">
+      {rows.map(([label, value]) => (
+        <div key={label} className="doc-viewer__fact">
+          <dt>{label}</dt>
+          <dd>{value}</dd>
+        </div>
+      ))}
+    </dl>
+  );
+}
+
+function FileActions({ doc }: { doc: DocumentResponse }) {
   if (doc.kind === 'link') {
     return (
-      <div style={{ textAlign: 'center', padding: '40px 20px' }}>
-        <PaperClipOutlined style={{ fontSize: 48, color: '#8c8c8c', marginBottom: 16 }} />
-        <Typography.Title level={5}>Зовнішнє посилання</Typography.Title>
-        <Typography.Paragraph>
-          <a href={doc.url ?? '#'} target="_blank" rel="noopener noreferrer">
-            {doc.url}
-          </a>
-        </Typography.Paragraph>
-        <Button type="primary" icon={<LinkOutlined />} href={doc.url ?? '#'} target="_blank">
-          Відкрити посилання
-        </Button>
-      </div>
+      <Button
+        type="primary"
+        icon={<LinkOutlined />}
+        href={doc.url ?? '#'}
+        target="_blank"
+        rel="noopener noreferrer"
+      >
+        Відкрити посилання
+      </Button>
     );
   }
-
-  // PDF preview
-  if (doc.mimeType === 'application/pdf') {
-    return (
-      <div>
-        <iframe
-          src={downloadUrl}
-          title={doc.name}
-          style={{ width: '100%', height: contentHeight, border: 'none' }}
-        />
-        <div style={{ marginTop: 16, textAlign: 'center' }}>
-          <Button icon={<DownloadOutlined />} href={attachmentUrl} target="_blank">
-            Завантажити
-          </Button>
-        </div>
-      </div>
-    );
-  }
-
-  // Other types - placeholder + download
   return (
-    <div style={{ textAlign: 'center', padding: '40px 20px' }}>
-      {getFileIcon(doc.mimeType)}
-      <Typography.Paragraph type="secondary">Перегляд недоступний</Typography.Paragraph>
-      <Button icon={<DownloadOutlined />} href={attachmentUrl} target="_blank">
+    <>
+      <Button
+        type="primary"
+        icon={<DownloadOutlined />}
+        href={documentsApi.getDownloadUrl(doc.id, doc.updatedAt, 'attachment')}
+        target="_blank"
+      >
         Завантажити
       </Button>
-    </div>
+      {(isPdf(doc) || isImage(doc)) && (
+        <Button
+          icon={<ExportOutlined />}
+          href={documentsApi.getDownloadUrl(doc.id, doc.updatedAt, 'inline')}
+          target="_blank"
+          rel="noopener noreferrer"
+        >
+          Відкрити в новій вкладці
+        </Button>
+      )}
+    </>
   );
 }
 
-function DocumentInfo({ doc }: { doc: DocumentResponse }) {
+function FilePreview({
+  doc,
+  imageDocuments,
+  lightbox,
+}: {
+  doc: DocumentResponse;
+  imageDocuments: DocumentResponse[];
+  lightbox: {
+    current: number;
+    visible: boolean;
+    onVisibleChange: (visible: boolean) => void;
+    onChange: (index: number) => void;
+  };
+}) {
+  if (isPdf(doc)) {
+    return (
+      <iframe
+        className="doc-viewer__frame"
+        src={documentsApi.getDownloadUrl(doc.id, doc.updatedAt, 'inline')}
+        title={doc.name}
+      />
+    );
+  }
+
+  if (isImage(doc)) {
+    return (
+      <div className="doc-viewer__center">
+        <Image.PreviewGroup preview={lightbox}>
+          {imageDocuments.map((imageDoc) => {
+            const isCurrent = imageDoc.id === doc.id;
+            return (
+              <Image
+                key={imageDoc.id}
+                className="doc-viewer__image"
+                rootClassName={isCurrent ? undefined : 'doc-viewer__image--hidden'}
+                src={documentsApi.getDownloadUrl(imageDoc.id, imageDoc.updatedAt, 'inline')}
+                alt={imageDoc.name}
+                placeholder={<Spin />}
+                preview={isCurrent ? true : { visible: false }}
+              />
+            );
+          })}
+        </Image.PreviewGroup>
+      </div>
+    );
+  }
+
+  if (doc.kind === 'link') {
+    return (
+      <div className="doc-viewer__center">
+        <div className="doc-viewer__placeholder">
+          <LinkOutlined className="doc-viewer__placeholder-icon" />
+          <Typography.Title level={5}>Зовнішнє посилання</Typography.Title>
+          <Typography.Paragraph type="secondary">
+            Документ зберігається на іншому сайті й відкривається в новій вкладці.
+          </Typography.Paragraph>
+        </div>
+      </div>
+    );
+  }
+
   return (
-    <Space direction="vertical" size="small" style={{ width: '100%' }}>
-      <div>
-        <Typography.Text type="secondary">Назва: </Typography.Text>
-        <Typography.Text strong>{doc.name}</Typography.Text>
+    <div className="doc-viewer__center">
+      <div className="doc-viewer__placeholder">
+        <span className="doc-viewer__placeholder-icon">{fileIcon(doc.mimeType)}</span>
+        <Typography.Title level={5}>Перегляд недоступний</Typography.Title>
+        <Typography.Paragraph type="secondary">
+          Цей формат не відкривається в браузері. Завантажте файл, щоб переглянути його.
+        </Typography.Paragraph>
       </div>
-      <div>
-        <Typography.Text type="secondary">Тип: </Typography.Text>
-        <Tag>{DOCUMENT_KIND_LABELS[doc.kind]}</Tag>
-        {doc.mimeType && <Tag>{doc.mimeType}</Tag>}
-      </div>
-      {doc.templateVersion && (
-        <div>
-          <Typography.Text type="secondary">Шаблон: </Typography.Text>
-          <Typography.Text>
-            {doc.templateVersion.templateName}, версія {doc.templateVersion.version}
-          </Typography.Text>
-        </div>
-      )}
-      {doc.sizeBytes != null && (
-        <div>
-          <Typography.Text type="secondary">Розмір: </Typography.Text>
-          <Typography.Text>{formatFileSize(doc.sizeBytes)}</Typography.Text>
-        </div>
-      )}
-      <div>
-        <Typography.Text type="secondary">Додано: </Typography.Text>
-        <Typography.Text>{formatDate(doc.createdAt)}</Typography.Text>
-      </div>
-      <div>
-        <Typography.Text type="secondary">Ким: </Typography.Text>
-        <Typography.Text>{doc.createdBy.fullName}</Typography.Text>
-      </div>
-    </Space>
+    </div>
   );
 }
 
@@ -224,10 +272,7 @@ export function DocumentDetailsModal({
     setCurrentIndex((prev) => (prev < documents.length - 1 ? prev + 1 : 0));
   };
 
-  const imageDocuments = useMemo(
-    () => documents.filter((d) => d.kind === 'upload' && d.mimeType?.startsWith('image/')),
-    [documents],
-  );
+  const imageDocuments = useMemo(() => documents.filter(isImage), [documents]);
   const currentImageIndex = Math.max(
     0,
     imageDocuments.findIndex((d) => d.id === doc?.id),
@@ -246,107 +291,85 @@ export function DocumentDetailsModal({
     return null;
   }
 
+  const layout = (preview: ReactNode, actions: ReactNode, stageVariant?: 'sheet') => (
+    <div className={`doc-viewer${isFullscreen ? ' doc-viewer--fullscreen' : ''}`}>
+      <aside className="doc-viewer__aside">
+        <div className="doc-viewer__heading">
+          <Typography.Title level={4} className="doc-viewer__title">
+            {doc!.name}
+          </Typography.Title>
+          <Tag color={DOCUMENT_KIND_TAG_COLORS[doc!.kind]}>{DOCUMENT_KIND_LABELS[doc!.kind]}</Tag>
+        </div>
+        <div className="doc-viewer__actions">{actions}</div>
+        <Facts doc={doc!} />
+        <div className="doc-viewer__footer">
+          {hasMultiple ? (
+            <div className="doc-viewer__pager">
+              <Button icon={<LeftOutlined />} onClick={handlePrev} aria-label="Попередній" />
+              <Typography.Text>
+                {currentIndex + 1} з {documents.length}
+              </Typography.Text>
+              <Button icon={<RightOutlined />} onClick={handleNext} aria-label="Наступний" />
+            </div>
+          ) : (
+            <span />
+          )}
+          {!isMobile && (
+            <Tooltip title={isFullscreen ? 'Вийти з повноекранного режиму' : 'На весь екран'}>
+              <Button
+                type="text"
+                icon={isFullscreen ? <FullscreenExitOutlined /> : <FullscreenOutlined />}
+                onClick={() => setIsFullscreen((prev) => !prev)}
+                aria-label={isFullscreen ? 'Вийти з повноекрану' : 'Повноекранний режим'}
+              />
+            </Tooltip>
+          )}
+        </div>
+      </aside>
+      <section
+        className={`doc-viewer__stage${stageVariant ? ` doc-viewer__stage--${stageVariant}` : ''}`}
+        aria-label="Перегляд"
+      >
+        {preview}
+      </section>
+    </div>
+  );
+
   return (
     <Modal
       open={open}
-      title={
-        <Space>
-          <span>{hasMultiple ? 'Документи' : 'Документ'}</span>
-          {hasMultiple && (
-            <Typography.Text type="secondary">
-              ({currentIndex + 1} / {documents.length})
-            </Typography.Text>
-          )}
-        </Space>
-      }
+      // The title row keeps the close button off the preview's own toolbar.
+      title={hasMultiple ? 'Документи групи' : 'Документ'}
       onCancel={onClose}
-      footer={
-        <Space wrap style={{ justifyContent: 'space-between', width: '100%' }}>
-          <Space>
-            {hasMultiple && (
-              <Button icon={<LeftOutlined />} onClick={handlePrev} aria-label="Попередній">
-                {isMobile ? null : 'Попередній'}
-              </Button>
-            )}
-            {hasMultiple && (
-              <Button icon={<RightOutlined />} onClick={handleNext} aria-label="Наступний">
-                {isMobile ? null : 'Наступний'}
-              </Button>
-            )}
-          </Space>
-          <Space>
-            <Button
-              icon={isFullscreen ? <FullscreenExitOutlined /> : <FullscreenOutlined />}
-              onClick={() => setIsFullscreen((prev) => !prev)}
-              aria-label={isFullscreen ? 'Вийти з повноекрану' : 'Повноекранний режим'}
-            >
-              {isMobile ? null : isFullscreen ? 'Вийти з повноекрану' : 'Повноекранний режим'}
-            </Button>
-            {!hasMultiple && <Button onClick={onClose}>Закрити</Button>}
-          </Space>
-        </Space>
+      footer={null}
+      width={isFullscreen ? 'calc(100vw - 16px)' : 1120}
+      style={
+        isFullscreen ? { top: 8, maxWidth: 'calc(100vw - 16px)', paddingBottom: 0 } : { top: 32 }
       }
-      width={isFullscreen ? (isMobile ? 'calc(100vw - 16px)' : 'calc(100vw - 48px)') : 720}
-      style={isFullscreen ? { top: isMobile ? 8 : 24, maxWidth: 'calc(100vw - 16px)' } : undefined}
       destroyOnHidden
     >
       {isLoading || !doc ? (
         <div style={{ textAlign: 'center', padding: 40 }}>
           <Spin size="large" />
         </div>
+      ) : doc.kind === 'template' ? (
+        <TemplateDocumentView key={doc.id} doc={doc}>
+          {({ preview, actions }) => layout(preview, actions, 'sheet')}
+        </TemplateDocumentView>
       ) : (
-        <Space direction="vertical" size="large" style={{ width: '100%' }}>
-          {doc.kind === 'upload' &&
-          doc.mimeType?.startsWith('image/') &&
-          imageDocuments.length > 0 ? (
-            <div style={{ textAlign: 'center' }}>
-              <Image.PreviewGroup
-                preview={{
-                  current: currentImageIndex,
-                  visible: lightboxOpen,
-                  onVisibleChange: (visible) => setLightboxOpen(visible),
-                  onChange: handleLightboxChange,
-                }}
-              >
-                {imageDocuments.map((imageDoc) => {
-                  const imageUrl = documentsApi.getDownloadUrl(
-                    imageDoc.id,
-                    imageDoc.updatedAt,
-                    'inline',
-                  );
-                  const isCurrent = imageDoc.id === doc.id;
-                  return (
-                    <Image
-                      key={imageDoc.id}
-                      src={imageUrl}
-                      alt={imageDoc.name}
-                      style={{
-                        maxWidth: '100%',
-                        maxHeight: isFullscreen ? 'calc(100vh - 260px)' : 400,
-                        objectFit: 'contain',
-                        display: isCurrent ? 'inline-block' : 'none',
-                      }}
-                      placeholder={<Spin />}
-                      preview={isCurrent ? true : { visible: false }}
-                    />
-                  );
-                })}
-              </Image.PreviewGroup>
-              <div style={{ marginTop: 16 }}>
-                <Button
-                  icon={<DownloadOutlined />}
-                  href={documentsApi.getDownloadUrl(doc.id, doc.updatedAt, 'attachment')}
-                  target="_blank"
-                >
-                  Завантажити
-                </Button>
-              </div>
-            </div>
-          ) : (
-            <DocumentContent doc={doc} isFullscreen={isFullscreen} />
-          )}
-          <DocumentInfo doc={doc} />
-        </Space>
+        layout(
+          <FilePreview
+            doc={doc}
+            imageDocuments={imageDocuments}
+            lightbox={{
+              current: currentImageIndex,
+              visible: lightboxOpen,
+              onVisibleChange: setLightboxOpen,
+              onChange: handleLightboxChange,
+            }}
+          />,
+          <FileActions doc={doc} />,
+        )
       )}
     </Modal>
   );

@@ -85,8 +85,8 @@ describe('DocumentDetailsModal with a template document', () => {
   it('renders the snapshot, not the current vehicle, with the template info', async () => {
     renderDetails();
     await waitFor(() => expect(preview()).toBe('VIN OLDVIN'));
-    expect(screen.getByText('Шаблон')).toBeInTheDocument();
-    expect(screen.getByText('Акт, версія 2026112901')).toBeInTheDocument();
+    expect(screen.getAllByText('Шаблон').length).toBeGreaterThan(0);
+    expect(screen.getByText('2026112901')).toBeInTheDocument();
     expect(versionHook).toHaveBeenCalledWith('tpl-1', 'ver-1');
   });
 

@@ -1,7 +1,7 @@
 import { EditOutlined, PrinterOutlined } from '@ant-design/icons';
-import { Alert, Button, Flex, Space, Spin } from 'antd';
+import { Alert, Button, Spin } from 'antd';
 import type { DocumentResponse } from '@volunteerfleet/shared';
-import { useMemo, useRef, useState } from 'react';
+import { useMemo, useRef, useState, type ReactNode } from 'react';
 import { useDocumentGroup } from '../../hooks/useDocumentGroups';
 import { useDocumentTemplateVersion } from '../../hooks/useDocumentTemplates';
 import { useVehicle } from '../../hooks/useVehicles';
@@ -12,11 +12,12 @@ import { DocumentRenderer, type DocumentRendererHandle } from './DocumentRendere
 
 interface TemplateDocumentViewProps {
   doc: DocumentResponse;
-  maxHeight: number | string;
+  // The caller places the preview and the actions in its own layout.
+  children: (parts: { preview: ReactNode; actions: ReactNode }) => ReactNode;
 }
 
 // A saved template document renders from its own version and snapshot, never from the current vehicle.
-export function TemplateDocumentView({ doc, maxHeight }: TemplateDocumentViewProps) {
+export function TemplateDocumentView({ doc, children }: TemplateDocumentViewProps) {
   const rendererRef = useRef<DocumentRendererHandle>(null);
   const userId = useAuth((s) => s.user?.id);
   const orgRole = useOrgRole();
@@ -44,32 +45,36 @@ export function TemplateDocumentView({ doc, maxHeight }: TemplateDocumentViewPro
     !doc.deletedAt &&
     (orgRole === 'coordinator' || (orgRole === 'volunteer' && doc.createdBy.id === userId));
 
+  let preview: ReactNode;
   if (isLoading) {
-    return (
-      <div style={{ textAlign: 'center', padding: 40 }}>
-        <Spin />
-      </div>
-    );
-  }
-  if (isError || !version) {
-    return <Alert type="error" showIcon message="Не вдалося завантажити шаблон документа" />;
+    preview = <Spin />;
+  } else if (isError || !version) {
+    preview = <Alert type="error" showIcon message="Не вдалося завантажити шаблон документа" />;
+  } else {
+    preview = <DocumentRenderer ref={rendererRef} body={version.body} context={context} />;
   }
 
-  return (
-    <Flex vertical gap={12}>
-      <Space wrap>
-        <Button icon={<PrinterOutlined />} onClick={() => rendererRef.current?.print(doc.name)}>
-          Друк
+  const actions = (
+    <>
+      <Button
+        type="primary"
+        icon={<PrinterOutlined />}
+        disabled={!version}
+        onClick={() => rendererRef.current?.print(doc.name)}
+      >
+        Друк
+      </Button>
+      {canEdit && (
+        <Button icon={<EditOutlined />} onClick={() => setEditing(true)} disabled={!vehicleId}>
+          Редагувати
         </Button>
-        {canEdit && (
-          <Button icon={<EditOutlined />} onClick={() => setEditing(true)} disabled={!vehicleId}>
-            Редагувати
-          </Button>
-        )}
-      </Space>
-      <div style={{ maxHeight, overflow: 'auto' }}>
-        <DocumentRenderer ref={rendererRef} body={version.body} context={context} />
-      </div>
+      )}
+    </>
+  );
+
+  return (
+    <>
+      {children({ preview, actions })}
       {editing && vehicle && (
         <TemplateDocumentModal
           open
@@ -78,6 +83,6 @@ export function TemplateDocumentView({ doc, maxHeight }: TemplateDocumentViewPro
           onClose={() => setEditing(false)}
         />
       )}
-    </Flex>
+    </>
   );
 }
