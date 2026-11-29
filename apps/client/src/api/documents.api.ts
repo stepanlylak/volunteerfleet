@@ -3,6 +3,7 @@ import type {
   DocumentListResponse,
   DocumentResponse,
   DocumentUpdate,
+  TemplateDocumentCreate,
   VehicleDocumentsQuery,
 } from '@volunteerfleet/shared';
 import { http } from './client';
@@ -32,6 +33,11 @@ export const documentsApi = {
 
   async link(payload: DocumentLinkCreate): Promise<DocumentResponse> {
     const res = await http.post<DocumentResponse>('/documents/link', payload);
+    return res.data;
+  },
+
+  async createFromTemplate(payload: TemplateDocumentCreate): Promise<DocumentResponse> {
+    const res = await http.post<DocumentResponse>('/documents/template', payload);
     return res.data;
   },
 

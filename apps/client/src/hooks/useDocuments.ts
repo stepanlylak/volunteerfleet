@@ -2,6 +2,7 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import type {
   DocumentLinkCreate,
   DocumentUpdate,
+  TemplateDocumentCreate,
   VehicleDocumentsQuery,
 } from '@volunteerfleet/shared';
 import { documentsApi } from '../api/documents.api';
@@ -41,6 +42,18 @@ export function useLinkDocument(vehicleId?: string) {
     mutationFn: (payload: DocumentLinkCreate) => documentsApi.link(payload),
     onSuccess: () => {
       void queryClient.invalidateQueries({ queryKey: ['documents', 'vehicle', vehicleId] });
+    },
+  });
+}
+
+export function useCreateTemplateDocument(vehicleId?: string) {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: (payload: TemplateDocumentCreate) => documentsApi.createFromTemplate(payload),
+    onSuccess: () => {
+      void queryClient.invalidateQueries({ queryKey: ['documents', 'vehicle', vehicleId] });
+      // Template pages show how many documents each version has.
+      void queryClient.invalidateQueries({ queryKey: ['document-templates'] });
     },
   });
 }
