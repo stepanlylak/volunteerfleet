@@ -17,6 +17,7 @@ import { VehiclesListPage } from './pages/vehicles/VehiclesListPage';
 import { OrganizationsPage } from './pages/admin/OrganizationsPage';
 import { OrganizationMembersPage } from './pages/admin/OrganizationMembersPage';
 import { MyOrganizationPage } from './pages/my-organization/MyOrganizationPage';
+import { DocumentTemplatePage } from './pages/my-organization/DocumentTemplatePage';
 import { DonorsPage } from './pages/donors/DonorsPage';
 
 export const router = createBrowserRouter([
@@ -55,6 +56,7 @@ export const router = createBrowserRouter([
         ],
       },
       { path: 'my-organization', element: <MyOrganizationPage /> },
+      { path: 'my-organization/templates/:id', element: <DocumentTemplatePage /> },
     ],
   },
   // Public pages for unauthenticated visitors — separate layout without sidebar

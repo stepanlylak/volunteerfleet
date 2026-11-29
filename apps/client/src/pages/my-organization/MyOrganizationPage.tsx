@@ -32,6 +32,7 @@ import {
 } from '../../hooks/useMyOrganization';
 import { useIsMobile } from '../../hooks/useIsMobile';
 import { useAuth, useOrgRole } from '../../stores/auth.store';
+import { DocumentTemplatesSection } from './DocumentTemplatesSection';
 import { Navigate } from 'react-router-dom';
 
 type MemberWithUser = OrganizationMemberResponse & {
@@ -219,6 +220,10 @@ export function MyOrganizationPage() {
             pagination={false}
           />
         </Space>
+
+        <Divider />
+
+        <DocumentTemplatesSection />
       </Space>
 
       {/* Edit Organization Modal */}
