@@ -61,6 +61,10 @@ describe('DocumentDetailsModal', () => {
 
     const iframe = screen.getByTitle('test.pdf');
     expect(iframe).toBeTruthy();
+    expect(screen.getByRole('link', { name: /Відкрити в новій вкладці/ })).toHaveAttribute(
+      'href',
+      '/api/v1/documents/doc-1/download?disposition=inline',
+    );
     expect(iframe.tagName).toBe('IFRAME');
     expect(iframe.getAttribute('src')).toBe('/api/v1/documents/doc-1/download?disposition=inline');
   });
@@ -77,7 +81,12 @@ describe('DocumentDetailsModal', () => {
     });
 
     expect(screen.getByText('Перегляд недоступний')).toBeTruthy();
-    expect(screen.getByText('report.docx')).toBeTruthy();
+    expect(screen.getByRole('heading', { name: 'report.docx' })).toBeTruthy();
+    expect(screen.getByText('DOCX')).toBeTruthy();
+    expect(screen.getByRole('link', { name: /Завантажити/ })).toHaveAttribute(
+      'href',
+      '/api/v1/documents/doc-2/download?disposition=attachment',
+    );
   });
 
   it('renders image preview group', () => {
@@ -97,6 +106,11 @@ describe('DocumentDetailsModal', () => {
 
     expect(screen.getByText('Зовнішнє посилання')).toBeTruthy();
     expect(screen.getByText('https://example.com')).toBeTruthy();
+    expect(screen.getByRole('link', { name: /Відкрити посилання/ })).toHaveAttribute(
+      'href',
+      'https://example.com',
+    );
+    expect(screen.queryByRole('link', { name: /Завантажити/ })).toBeNull();
   });
 
   it('navigates between group documents', () => {
@@ -112,22 +126,21 @@ describe('DocumentDetailsModal', () => {
       ],
     });
 
-    expect(screen.getByText('Документи')).toBeTruthy();
-    expect(screen.getByText('(1 / 3)')).toBeTruthy();
+    expect(screen.getByText('Документи групи')).toBeTruthy();
+    expect(screen.getByText('1 з 3')).toBeTruthy();
     expect(screen.getByTitle('first.pdf')).toBeTruthy();
 
-    fireEvent.click(screen.getByText('Наступний'));
+    fireEvent.click(screen.getByRole('button', { name: 'Наступний' }));
 
-    expect(screen.getByText('(2 / 3)')).toBeTruthy();
+    expect(screen.getByText('2 з 3')).toBeTruthy();
     expect(screen.getByAltText('second.jpg')).toBeTruthy();
   });
 
   it('toggles fullscreen mode', () => {
     renderModal({ documents: [createDocument()] });
 
-    const fullscreenButton = screen.getByText('Повноекранний режим');
-    fireEvent.click(fullscreenButton);
+    fireEvent.click(screen.getByRole('button', { name: 'Повноекранний режим' }));
 
-    expect(screen.getByText('Вийти з повноекрану')).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'Вийти з повноекрану' })).toBeTruthy();
   });
 });
