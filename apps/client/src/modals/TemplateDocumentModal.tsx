@@ -1,21 +1,13 @@
-import {
-  FullscreenExitOutlined,
-  FullscreenOutlined,
-  PrinterOutlined,
-  SaveOutlined,
-} from '@ant-design/icons';
+import { PrinterOutlined, SaveOutlined } from '@ant-design/icons';
 import {
   Alert,
   Button,
-  Col,
   Empty,
   Flex,
   Input,
   Modal,
-  Row,
   Select,
   Skeleton,
-  Space,
   Tabs,
   Typography,
   message,
@@ -83,7 +75,6 @@ export function TemplateDocumentModal({
   const [nameTouched, setNameTouched] = useState(false);
   const [values, setValues] = useState<FieldValues | null>(null);
   const [dirty, setDirty] = useState(false);
-  const [fullscreen, setFullscreen] = useState(false);
   const appliedVersionId = useRef<string | null>(null);
 
   const { data: templatesPage, isLoading: templatesLoading } = useDocumentTemplates({
@@ -119,7 +110,6 @@ export function TemplateDocumentModal({
 
   const reset = () => {
     setDirty(false);
-    setFullscreen(isMobile);
     if (editing) {
       // Values come from the snapshot, not from the current vehicle.
       setTemplateId(editing.templateVersion?.templateId);
@@ -242,12 +232,11 @@ export function TemplateDocumentModal({
       ? [{ value: editing.templateVersion.id, label: String(editing.templateVersion.version) }]
       : [];
 
-  const header = (
-    <Row gutter={[12, 8]}>
-      <Col xs={24} md={8}>
+  const fields = (
+    <div className="doc-editor__fields">
+      <label className="doc-editor__field">
         <Typography.Text type="secondary">Шаблон</Typography.Text>
         <Select
-          style={{ width: '100%' }}
           aria-label="Шаблон"
           placeholder="Оберіть шаблон"
           showSearch
@@ -258,19 +247,18 @@ export function TemplateDocumentModal({
           disabled={!!editing}
           options={templateOptions}
         />
-      </Col>
-      <Col xs={24} md={6}>
+      </label>
+      <label className="doc-editor__field">
         <Typography.Text type="secondary">Версія</Typography.Text>
         <Select
-          style={{ width: '100%' }}
           aria-label="Версія"
           disabled={!template}
           value={versionId}
           onChange={chooseVersion}
           options={versionOptions}
         />
-      </Col>
-      <Col xs={24} md={10}>
+      </label>
+      <label className="doc-editor__field">
         <Typography.Text type="secondary">Назва документа</Typography.Text>
         <Input
           aria-label="Назва документа"
@@ -283,11 +271,97 @@ export function TemplateDocumentModal({
             setDirty(true);
           }}
         />
-      </Col>
-    </Row>
+      </label>
+      {templateDeleted && (
+        <Alert
+          type="info"
+          showIcon
+          message="Шаблон цього документа видалено: дані можна редагувати, але версію змінити не можна"
+        />
+      )}
+      {schemaError && (
+        <Alert
+          type="error"
+          showIcon
+          message="Шаблон містить помилку — документ не можна зберегти"
+          description={schemaError}
+        />
+      )}
+    </div>
   );
 
-  const bodyHeight = fullscreen ? 'calc(100vh - 260px)' : '65vh';
+  const actions = (
+    <div className="doc-editor__actions">
+      <Button
+        icon={<PrinterOutlined />}
+        onClick={() => rendererRef.current?.print(name.trim() || template?.name)}
+        disabled={!ready}
+      >
+        Друк
+      </Button>
+      <Flex gap={8}>
+        <Button onClick={close}>Скасувати</Button>
+        <Button
+          type="primary"
+          icon={<SaveOutlined />}
+          onClick={save}
+          disabled={!canSave}
+          loading={createDocument.isPending || updateDocument.isPending}
+        >
+          Зберегти
+        </Button>
+      </Flex>
+    </div>
+  );
+
+  const choosePrompt = <Empty description="Оберіть шаблон, щоб заповнити документ" />;
+
+  let content;
+  if (noTemplates) {
+    content = (
+      <Empty description="В організації ще немає шаблонів документів">
+        {orgRole === 'coordinator' ? (
+          <Link to="/my-organization">Створити шаблон у «Налаштуваннях організації»</Link>
+        ) : (
+          <Typography.Text type="secondary">
+            Попросіть координатора створити шаблон.
+          </Typography.Text>
+        )}
+      </Empty>
+    );
+  } else if (isMobile) {
+    content = (
+      <Flex vertical gap={12}>
+        {fields}
+        {templateId ? (
+          <Tabs
+            items={[
+              { key: 'form', label: 'Форма', children: form },
+              // Mounted up front so printing works before the preview tab is opened.
+              { key: 'preview', label: 'Перегляд', children: preview, forceRender: true },
+            ]}
+          />
+        ) : (
+          choosePrompt
+        )}
+        {actions}
+      </Flex>
+    );
+  } else {
+    // Same frame as the document viewer: fields, form and buttons on the left, the document on the right.
+    content = (
+      <div className="doc-viewer doc-viewer--fullscreen doc-viewer--editor">
+        <aside className="doc-viewer__aside doc-editor__aside">
+          {fields}
+          <div className="doc-editor__form">{templateId ? form : null}</div>
+          {actions}
+        </aside>
+        <section className="doc-viewer__stage doc-viewer__stage--sheet" aria-label="Перегляд">
+          {templateId ? preview : <div className="doc-viewer__center">{choosePrompt}</div>}
+        </section>
+      </div>
+    );
+  }
 
   return (
     <Modal
@@ -296,92 +370,12 @@ export function TemplateDocumentModal({
       onCancel={close}
       maskClosable={false}
       destroyOnClose
-      width={fullscreen ? 'calc(100vw - 16px)' : '90vw'}
-      style={fullscreen ? { top: 8, maxWidth: 'calc(100vw - 16px)' } : { top: 24 }}
-      footer={
-        <Flex wrap gap={8} justify="space-between">
-          <Space wrap>
-            <Button
-              icon={fullscreen ? <FullscreenExitOutlined /> : <FullscreenOutlined />}
-              onClick={() => setFullscreen((prev) => !prev)}
-              aria-label={fullscreen ? 'Вийти з повноекрану' : 'На весь екран'}
-            >
-              {!isMobile && (fullscreen ? 'Вийти з повноекрану' : 'На весь екран')}
-            </Button>
-            <Button
-              icon={<PrinterOutlined />}
-              onClick={() => rendererRef.current?.print(name.trim() || template?.name)}
-              disabled={!ready}
-            >
-              Друк
-            </Button>
-          </Space>
-          <Space wrap>
-            <Button onClick={close}>Скасувати</Button>
-            <Button
-              type="primary"
-              icon={<SaveOutlined />}
-              onClick={save}
-              disabled={!canSave}
-              loading={createDocument.isPending || updateDocument.isPending}
-            >
-              Зберегти
-            </Button>
-          </Space>
-        </Flex>
-      }
+      footer={null}
+      width="calc(100vw - 16px)"
+      style={{ top: 8, maxWidth: 'calc(100vw - 16px)', paddingBottom: 0 }}
     >
       {modalContext}
-      {noTemplates ? (
-        <Empty description="В організації ще немає шаблонів документів">
-          {orgRole === 'coordinator' ? (
-            <Link to="/my-organization">Створити шаблон у «Налаштуваннях організації»</Link>
-          ) : (
-            <Typography.Text type="secondary">
-              Попросіть координатора створити шаблон.
-            </Typography.Text>
-          )}
-        </Empty>
-      ) : (
-        <Flex vertical gap={12}>
-          {header}
-          {templateDeleted && (
-            <Alert
-              type="info"
-              showIcon
-              message="Шаблон цього документа видалено: дані можна редагувати, але версію змінити не можна"
-            />
-          )}
-          {schemaError && (
-            <Alert
-              type="error"
-              showIcon
-              message="Шаблон містить помилку — документ не можна зберегти"
-              description={schemaError}
-            />
-          )}
-          {!templateId ? (
-            <Empty description="Оберіть шаблон, щоб заповнити документ" />
-          ) : isMobile ? (
-            <Tabs
-              items={[
-                { key: 'form', label: 'Форма', children: form },
-                // Mounted up front so printing works before the preview tab is opened.
-                { key: 'preview', label: 'Перегляд', children: preview, forceRender: true },
-              ]}
-            />
-          ) : (
-            <Row gutter={16}>
-              <Col span={10} style={{ height: bodyHeight, overflow: 'auto' }}>
-                {form}
-              </Col>
-              <Col span={14} style={{ height: bodyHeight, overflow: 'auto' }}>
-                {preview}
-              </Col>
-            </Row>
-          )}
-        </Flex>
-      )}
+      {content}
     </Modal>
   );
 }

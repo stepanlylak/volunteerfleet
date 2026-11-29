@@ -1450,3 +1450,47 @@ body {
     }
   }
 }
+
+// ---------- Template document editor (TemplateDocumentModal) ----------
+// Shares the document viewer frame; the left column is wider and holds the fields, the form and
+// the buttons, with only the form scrolling.
+
+.doc-viewer--editor {
+  grid-template-columns: 440px minmax(0, 1fr);
+}
+
+.doc-editor {
+  &__aside {
+    gap: 16px;
+    overflow: hidden;
+  }
+
+  &__fields {
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+  }
+
+  &__field {
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+  }
+
+  &__form {
+    flex: 1;
+    min-height: 0;
+    overflow-y: auto;
+    // Room for the scrollbar without shifting the fields.
+    margin-right: -8px;
+    padding-right: 8px;
+  }
+
+  &__actions {
+    display: flex;
+    justify-content: space-between;
+    gap: 8px;
+    padding-top: 16px;
+    border-top: 1px solid $vf-border;
+  }
+}
