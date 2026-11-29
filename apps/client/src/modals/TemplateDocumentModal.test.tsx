@@ -252,8 +252,7 @@ describe('TemplateDocumentModal editing a saved document', () => {
     expect(screen.getByRole('combobox', { name: 'Шаблон' })).toBeDisabled();
     const vin = screen.getByTestId('vehicle-vin');
     expect(vin).toHaveAttribute('data-changed', 'true');
-    expect(vin).toHaveTextContent('OLDVIN');
-    expect(vin).toHaveTextContent('Зараз в авто: VIN1');
+    expect(vin).toHaveTextContent(/OLDVIN\s*VIN1/);
     await waitFor(() => expect(previewText()).toBe('OLDVIN №7'));
   });
 
@@ -296,5 +295,74 @@ describe('TemplateDocumentModal editing a saved document', () => {
     expect(update.mutateAsync).toHaveBeenCalledWith(
       expect.objectContaining({ dto: expect.objectContaining({ templateVersionId: 'ver-1' }) }),
     );
+  });
+});
+
+describe('TemplateDocumentModal with a file name block', () => {
+  const named = version(
+    'ver-3',
+    2026112903,
+    schemaBlock('{"key":"act_number","type":"string","title":"Номер акта"}') +
+      '{% filename %}Акт №{{ custom.act_number }} - {{ vehicle.vin }}{% endfilename %}' +
+      '<p>{{ vehicle.vin }} №{{ custom.act_number }}</p>',
+  );
+  const namedDetails = { ...details, versions: [named] };
+
+  beforeEach(() => {
+    hooks.useDocumentTemplate.mockImplementation((id?: string) => ({
+      data: id === 'tpl-1' ? namedDetails : undefined,
+      isError: false,
+    }));
+    hooks.useDocumentTemplateVersion.mockImplementation((_id?: string, versionId?: string) => ({
+      data: versionId === 'ver-3' ? named : undefined,
+    }));
+  });
+
+  const nameInput = () => screen.getByLabelText('Назва документа');
+  const regenerate = () => screen.queryByRole('button', { name: 'Згенерувати назву за шаблоном' });
+
+  it('generates the name from the form values until it is typed', async () => {
+    renderModal();
+    await pick('Шаблон', 'Акт приймання-передачі');
+    fireEvent.change(await screen.findByLabelText('Номер акта'), { target: { value: '7' } });
+    expect(nameInput()).toHaveValue('Акт №7 - VIN1');
+    expect(regenerate()).toBeNull();
+
+    fireEvent.change(nameInput(), { target: { value: 'Свій акт' } });
+    fireEvent.change(screen.getByLabelText('Номер акта'), { target: { value: '8' } });
+    expect(nameInput()).toHaveValue('Свій акт');
+
+    fireEvent.click(regenerate()!);
+    expect(nameInput()).toHaveValue('Акт №8 - VIN1');
+    await act(async () => fireEvent.click(screen.getByRole('button', { name: /Зберегти/ })));
+    expect(create.mutateAsync).toHaveBeenCalledWith(
+      expect.objectContaining({ name: 'Акт №8 - VIN1' }),
+    );
+  });
+
+  it('keeps the saved name and offers to regenerate it', async () => {
+    const saved = {
+      id: 'doc-2',
+      name: 'Акт від руки',
+      kind: 'template',
+      templateVersionId: 'ver-3',
+      templateVersion: {
+        id: 'ver-3',
+        version: 2026112903,
+        templateId: 'tpl-1',
+        templateName: 'Акт приймання-передачі',
+      },
+      fieldValues: { vehicle: { vin: 'VIN1' }, custom: { act_number: '9' } },
+      createdBy: user,
+    } as unknown as DocumentResponse;
+    render(
+      <MemoryRouter>
+        <TemplateDocumentModal open vehicle={vehicle} document={saved} onClose={vi.fn()} />
+      </MemoryRouter>,
+    );
+    await screen.findByLabelText('Номер акта');
+    expect(nameInput()).toHaveValue('Акт від руки');
+    fireEvent.click(regenerate()!);
+    expect(nameInput()).toHaveValue('Акт №9 - VIN1');
   });
 });

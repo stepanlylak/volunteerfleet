@@ -23,7 +23,8 @@ import {
 import { useIsMobile } from '../hooks/useIsMobile';
 import { useVehicles } from '../hooks/useVehicles';
 import { analyzeTemplateBody } from '../templates/analysis';
-import { parseTemplate } from '../templates/engine';
+import { parseTemplate, type ParsedTemplate } from '../templates/engine';
+import { checkFileName, renderFileName } from '../templates/file-name';
 import { formatTemplateBody } from '../templates/format';
 import { parseTemplateSchema, type TemplateSchema } from '../templates/schema';
 import { buildRenderContext, initialFieldValues } from '../templates/values';
@@ -50,10 +51,15 @@ const TemplateCodeEditor = lazy(() => import('../components/templates/TemplateCo
 const EMPTY_SCHEMA: TemplateSchema = { sections: [] };
 
 // Parse error, schema issues (006) and body issues (007) in one list, errors first.
-export function checkTemplateBody(body: string): { schema: TemplateSchema; issues: EditorIssue[] } {
+export function checkTemplateBody(body: string): {
+  parsed: ParsedTemplate | null;
+  schema: TemplateSchema;
+  issues: EditorIssue[];
+} {
   const parsed = parseTemplate(body);
   if (!parsed.ok) {
     return {
+      parsed: null,
       schema: EMPTY_SCHEMA,
       issues: [
         {
@@ -80,10 +86,11 @@ export function checkTemplateBody(body: string): { schema: TemplateSchema; issue
       line: i.line,
       col: i.col,
     })),
+    ...checkFileName(parsed.value).map((i) => ({ level: 'error' as const, ...i })),
     ...bodyIssues.map((i) => ({ level: i.level, message: i.message, line: i.line, col: i.col })),
   ];
   issues.sort((a, b) => (a.level === b.level ? 0 : a.level === 'error' ? -1 : 1));
-  return { schema: schemaResult.schema, issues };
+  return { parsed: parsed.value, schema: schemaResult.schema, issues };
 }
 
 function vehicleLabel(vehicle: VehicleResponse): string {
@@ -177,13 +184,17 @@ export function TemplateVersionEditorModal({
   const dirty = !!version && draft !== version.body;
   // Checks and preview follow the deferred text so typing stays responsive on large templates.
   const checkedDraft = useDeferredValue(draft);
-  const { schema, issues } = useMemo(() => checkTemplateBody(checkedDraft), [checkedDraft]);
+  const { parsed, schema, issues } = useMemo(() => checkTemplateBody(checkedDraft), [checkedDraft]);
   const checksPending = checkedDraft !== draft;
   const errorCount = issues.filter((issue) => issue.level === 'error').length;
   const vehicle = vehicles.find((v) => v.id === vehicleId);
   const context = useMemo(
     () => buildRenderContext(initialFieldValues(schema, vehicle ?? {})),
     [schema, vehicle],
+  );
+  const fileName = useMemo(
+    () => (parsed ? renderFileName(parsed, context) : null),
+    [parsed, context],
   );
 
   useEffect(() => {
@@ -283,7 +294,7 @@ export function TemplateVersionEditorModal({
           icon={<PrinterOutlined />}
           onClick={() =>
             rendererRef.current?.print(
-              version ? `${templateName} — версія ${version.version}` : templateName,
+              fileName ?? (version ? `${templateName} — версія ${version.version}` : templateName),
             )
           }
           disabled={!version}
@@ -354,6 +365,11 @@ export function TemplateVersionEditorModal({
               options={vehicles.map((v) => ({ value: v.id, label: vehicleLabel(v) }))}
               notFoundContent="В організації немає авто"
             />
+            {fileName && (
+              <Typography.Text type="secondary" ellipsis={{ tooltip: fileName }}>
+                Назва документа: {fileName}
+              </Typography.Text>
+            )}
             {vehicles.length === 0 && (
               <Alert
                 type="info"

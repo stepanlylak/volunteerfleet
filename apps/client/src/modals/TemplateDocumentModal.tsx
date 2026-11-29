@@ -1,4 +1,4 @@
-import { PrinterOutlined, SaveOutlined } from '@ant-design/icons';
+import { PrinterOutlined, ReloadOutlined, SaveOutlined } from '@ant-design/icons';
 import {
   Alert,
   Button,
@@ -9,6 +9,7 @@ import {
   Select,
   Skeleton,
   Tabs,
+  Tooltip,
   Typography,
   message,
 } from 'antd';
@@ -28,7 +29,8 @@ import {
 } from '../hooks/useDocumentTemplates';
 import { useIsMobile } from '../hooks/useIsMobile';
 import { useOrgRole } from '../stores/auth.store';
-import { parseTemplate } from '../templates/engine';
+import { parseTemplate, type ParsedTemplate } from '../templates/engine';
+import { FILE_NAME_MAX_LENGTH, renderFileName } from '../templates/file-name';
 import { parseTemplateSchema, type TemplateSchema } from '../templates/schema';
 import {
   applyVehicleUpdate,
@@ -49,12 +51,16 @@ interface TemplateDocumentModalProps {
 
 const EMPTY_SCHEMA: TemplateSchema = { sections: [] };
 
-function schemaOf(body: string | undefined): { schema: TemplateSchema; error: string | null } {
-  if (body === undefined) return { schema: EMPTY_SCHEMA, error: null };
+function templateOf(body: string | undefined): {
+  parsed: ParsedTemplate | null;
+  schema: TemplateSchema;
+  error: string | null;
+} {
+  if (body === undefined) return { parsed: null, schema: EMPTY_SCHEMA, error: null };
   const parsed = parseTemplate(body);
-  if (!parsed.ok) return { schema: EMPTY_SCHEMA, error: parsed.error.message };
+  if (!parsed.ok) return { parsed: null, schema: EMPTY_SCHEMA, error: parsed.error.message };
   const result = parseTemplateSchema(parsed.value);
-  return { schema: result.schema, error: result.errors[0]?.message ?? null };
+  return { parsed: parsed.value, schema: result.schema, error: result.errors[0]?.message ?? null };
 }
 
 export function TemplateDocumentModal({
@@ -71,6 +77,7 @@ export function TemplateDocumentModal({
 
   const [templateId, setTemplateId] = useState<string>();
   const [versionId, setVersionId] = useState<string>();
+  // The typed name; until it is typed, the name is generated from the template.
   const [name, setName] = useState('');
   const [nameTouched, setNameTouched] = useState(false);
   const [values, setValues] = useState<FieldValues | null>(null);
@@ -89,7 +96,11 @@ export function TemplateDocumentModal({
   // A deleted template still serves its versions, but its version list is gone.
   const templateDeleted = !!editing && templateMissing;
 
-  const { schema, error: schemaError } = useMemo(() => schemaOf(version?.body), [version?.body]);
+  const {
+    parsed,
+    schema,
+    error: schemaError,
+  } = useMemo(() => templateOf(version?.body), [version?.body]);
 
   // Each loaded version gets values: fresh ones for a new template, carried over for a version switch.
   useEffect(() => {
@@ -104,9 +115,8 @@ export function TemplateDocumentModal({
   useEffect(() => {
     if (template && template.id === templateId && !versionId) {
       setVersionId(template.versions[0]?.id);
-      if (!nameTouched) setName(template.name);
     }
-  }, [template, templateId, versionId, nameTouched]);
+  }, [template, templateId, versionId]);
 
   const reset = () => {
     setDirty(false);
@@ -164,18 +174,31 @@ export function TemplateDocumentModal({
     });
   };
 
+  const context = useMemo(() => (values ? buildRenderContext(values) : {}), [values]);
+  const templateFileName = useMemo(
+    () => (parsed && values ? renderFileName(parsed, context) : null),
+    [parsed, values, context],
+  );
+  const generatedName =
+    templateFileName ?? template?.name ?? editing?.templateVersion?.templateName ?? '';
+  const documentName = (nameTouched ? name : generatedName).trim();
+  const regenerateName = () => {
+    setNameTouched(false);
+    setDirty(true);
+  };
+
   const ready = !!values && !!version && version.id === versionId && !schemaError;
-  const canSave = ready && name.trim().length > 0;
+  const canSave = ready && documentName.length > 0;
 
   const save = () => {
     if (!canSave) return;
     const request = editing
       ? updateDocument.mutateAsync({
           id: editing.id,
-          dto: { name: name.trim(), templateVersionId: version.id, fieldValues: values },
+          dto: { name: documentName, templateVersionId: version.id, fieldValues: values },
         })
       : createDocument.mutateAsync({
-          name: name.trim(),
+          name: documentName,
           templateVersionId: version.id,
           fieldValues: values,
           vehicleId: vehicle.id,
@@ -189,7 +212,6 @@ export function TemplateDocumentModal({
     );
   };
 
-  const context = useMemo(() => (values ? buildRenderContext(values) : {}), [values]);
   const vehicleDiff = useMemo(
     () => (values ? diffVehicleValues(schema, values, vehicle) : []),
     [schema, values, vehicle],
@@ -262,14 +284,37 @@ export function TemplateDocumentModal({
         <Typography.Text type="secondary">Назва документа</Typography.Text>
         <Input
           aria-label="Назва документа"
-          maxLength={255}
-          value={name}
-          status={templateId && !name.trim() ? 'error' : undefined}
+          maxLength={FILE_NAME_MAX_LENGTH}
+          value={nameTouched ? name : generatedName}
+          status={templateId && !documentName ? 'error' : undefined}
           onChange={(event) => {
             setName(event.target.value);
             setNameTouched(true);
             setDirty(true);
           }}
+          // Always set: an Input that gains a suffix while typing remounts and loses focus.
+          suffix={
+            nameTouched && templateFileName && documentName !== templateFileName ? (
+              <Tooltip title="Згенерувати назву за шаблоном">
+                {/* An icon, not a Button: a button is taller than the text line and makes the field jump. */}
+                <ReloadOutlined
+                  role="button"
+                  tabIndex={0}
+                  aria-label="Згенерувати назву за шаблоном"
+                  style={{ cursor: 'pointer' }}
+                  onClick={regenerateName}
+                  onKeyDown={(event) => {
+                    if (event.key === 'Enter' || event.key === ' ') {
+                      event.preventDefault();
+                      regenerateName();
+                    }
+                  }}
+                />
+              </Tooltip>
+            ) : (
+              <span />
+            )
+          }
         />
       </label>
       {templateDeleted && (
@@ -294,7 +339,7 @@ export function TemplateDocumentModal({
     <div className="doc-editor__actions">
       <Button
         icon={<PrinterOutlined />}
-        onClick={() => rendererRef.current?.print(name.trim() || template?.name)}
+        onClick={() => rendererRef.current?.print(documentName || template?.name)}
         disabled={!ready}
       >
         Друк
