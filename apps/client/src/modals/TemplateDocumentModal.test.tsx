@@ -208,6 +208,18 @@ describe('TemplateDocumentModal', () => {
     expect(create.mutateAsync).not.toHaveBeenCalled();
   });
 
+  it('lets the document text be edited in the preview before printing', async () => {
+    renderModal();
+    await pick('Шаблон', 'Акт приймання-передачі');
+    await waitFor(() => expect(previewText()).toContain('VIN1'));
+    const body = (screen.getByTitle('Перегляд документа') as HTMLIFrameElement).contentDocument!
+      .body;
+    expect(body).not.toHaveAttribute('contenteditable');
+
+    fireEvent.click(screen.getByRole('checkbox', { name: 'Правити текст перед друком' }));
+    await waitFor(() => expect(body).toHaveAttribute('contenteditable', 'true'));
+  });
+
   it('asks before closing once something was filled in', async () => {
     const { onClose } = renderModal();
     await pick('Шаблон', 'Акт приймання-передачі');

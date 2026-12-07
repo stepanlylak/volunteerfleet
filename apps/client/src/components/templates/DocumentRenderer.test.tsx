@@ -49,6 +49,40 @@ describe('DocumentRenderer', () => {
     expect((window as unknown as { hacked?: boolean }).hacked).toBeUndefined();
   });
 
+  it('makes the document editable on request and keeps that across re-renders', async () => {
+    const { rerender } = render(
+      <DocumentRenderer body="<p>{{ custom.note }}</p>" context={{ custom: { note: 'А' } }} />,
+    );
+    const body = await renderedBody();
+    expect(body).not.toHaveAttribute('contenteditable');
+
+    rerender(
+      <DocumentRenderer
+        body="<p>{{ custom.note }}</p>"
+        context={{ custom: { note: 'А' } }}
+        editable
+      />,
+    );
+    await waitFor(() => expect(body).toHaveAttribute('contenteditable', 'true'));
+    expect(body.spellcheck).toBe(false);
+
+    rerender(
+      <DocumentRenderer
+        body="<p>{{ custom.note }}</p>"
+        context={{ custom: { note: 'Б' } }}
+        debounceMs={0}
+        editable
+      />,
+    );
+    await waitFor(() => expect(body.innerHTML).toBe('<p>Б</p>'));
+    expect(body).toHaveAttribute('contenteditable', 'true');
+
+    rerender(
+      <DocumentRenderer body="<p>{{ custom.note }}</p>" context={{ custom: { note: 'Б' } }} />,
+    );
+    await waitFor(() => expect(body).not.toHaveAttribute('contenteditable'));
+  });
+
   it('moves template styles into the shell head', async () => {
     render(
       <DocumentRenderer

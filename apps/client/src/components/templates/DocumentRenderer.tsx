@@ -19,6 +19,8 @@ interface DocumentRendererProps {
   body: string;
   context: Record<string, unknown>;
   debounceMs?: number;
+  // One-off text edits right in the preview before printing; a re-render replaces them.
+  editable?: boolean;
 }
 
 // Characters that are not allowed in file names on common systems.
@@ -47,6 +49,7 @@ img { max-width: 100%; }
     background: #fff; box-shadow: 0 1px 4px rgba(0, 0, 0, 0.15); }
 }
 @media print { body { margin: 0; } }
+@media screen { body[contenteditable], body[contenteditable]:focus { outline: 2px dashed #1677ff; } }
 `;
 
 const SHELL = `<!doctype html><html><head><meta charset="utf-8"><style>${SHELL_CSS}</style><style data-template-styles></style></head><body></body></html>`;
@@ -59,7 +62,7 @@ interface Size {
 // Passive canvas: the sandbox has no allow-scripts, so neither our code nor the template's scripts
 // run inside; allow-same-origin lets this component write the DOM and call print().
 export const DocumentRenderer = forwardRef<DocumentRendererHandle, DocumentRendererProps>(
-  function DocumentRenderer({ body, context, debounceMs = 200 }, ref) {
+  function DocumentRenderer({ body, context, debounceMs = 200, editable = false }, ref) {
     const iframeRef = useRef<HTMLIFrameElement>(null);
     const containerRef = useRef<HTMLDivElement>(null);
     const latest = useRef({ body, context });
@@ -132,6 +135,20 @@ export const DocumentRenderer = forwardRef<DocumentRendererHandle, DocumentRende
         if (timer.current) clearTimeout(timer.current);
       };
     }, [ready, body, context, debounceMs, renderNow]);
+
+    useEffect(() => {
+      const doc = iframeRef.current?.contentDocument;
+      if (!ready || !doc?.body) return;
+      if (!editable) {
+        doc.body.removeAttribute('contenteditable');
+        return;
+      }
+      doc.body.setAttribute('contenteditable', 'true');
+      doc.body.spellcheck = false;
+      // Typed text can change the document height.
+      doc.addEventListener('input', measure);
+      return () => doc.removeEventListener('input', measure);
+    }, [ready, editable, measure]);
 
     // A wider canvas re-wraps the text, so height is measured again after a width change.
     useLayoutEffect(() => {
