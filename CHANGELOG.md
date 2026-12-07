@@ -2,6 +2,26 @@
 
 All notable changes to this project will be documented in this file.
 
+## [3.3.0] - 2026-12-07
+
+### Highlights
+
+- Added organization-scoped document templates with version history, a Liquid editor, validation, and
+  live preview.
+- Generate documents from a vehicle card using vehicle data and form fields defined by the template.
+  Saved documents keep their field values and template version, and can be reviewed, edited, and
+  printed or saved as PDF from the browser.
+- Added template-driven document names and one-off text edits in the print preview.
+- Updated the document viewer for generated documents, files, and links. Vehicle cards now open on the
+  status history tab.
+
+### Fixes
+
+- Blocked printing when the current document fails to render, preventing a previous preview from
+  being printed.
+- Reported unsupported Liquid template references in the editor and prevented concurrent document
+  creation from racing with template deletion.
+
 ## [3.2.0] - 2026-07-03
 
 ### Highlights
