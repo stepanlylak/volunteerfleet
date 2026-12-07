@@ -2,6 +2,7 @@ import { PrinterOutlined, ReloadOutlined, SaveOutlined } from '@ant-design/icons
 import {
   Alert,
   Button,
+  Checkbox,
   Empty,
   Flex,
   Input,
@@ -82,6 +83,7 @@ export function TemplateDocumentModal({
   const [nameTouched, setNameTouched] = useState(false);
   const [values, setValues] = useState<FieldValues | null>(null);
   const [dirty, setDirty] = useState(false);
+  const [textEditable, setTextEditable] = useState(false);
   const appliedVersionId = useRef<string | null>(null);
 
   const { data: templatesPage, isLoading: templatesLoading } = useDocumentTemplates({
@@ -120,6 +122,7 @@ export function TemplateDocumentModal({
 
   const reset = () => {
     setDirty(false);
+    setTextEditable(false);
     if (editing) {
       // Values come from the snapshot, not from the current vehicle.
       setTemplateId(editing.templateVersion?.templateId);
@@ -236,7 +239,29 @@ export function TemplateDocumentModal({
   );
 
   const preview = version ? (
-    <DocumentRenderer ref={rendererRef} body={version.body} context={context} />
+    <>
+      {/* Pinned to the top right corner of the preview while it scrolls. */}
+      <div className="doc-editor__overlay">
+        <Tooltip
+          placement="left"
+          title="Правити текст перед друком. Правки не зберігаються й скидаються, коли змінюються поля форми."
+        >
+          <Checkbox
+            className="doc-editor__text-toggle"
+            aria-label="Правити текст перед друком"
+            checked={textEditable}
+            disabled={!ready}
+            onChange={(event) => setTextEditable(event.target.checked)}
+          />
+        </Tooltip>
+      </div>
+      <DocumentRenderer
+        ref={rendererRef}
+        body={version.body}
+        context={context}
+        editable={textEditable}
+      />
+    </>
   ) : (
     <Skeleton active />
   );
