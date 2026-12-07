@@ -48,6 +48,28 @@ describe('analyzeTemplateBody', () => {
     expect(analyze(USE_ALL)).toEqual([]);
   });
 
+  it.each(['include', 'render', 'layout'])('reports an unsupported %s with its location', (tag) => {
+    const reference = `\n  {% ${tag} 'letterhead' %}`;
+    const body = tag === 'layout' ? reference : `{% if true %}${reference}{% endif %}`;
+    const issues = analyze(USE_ALL + body);
+    expect(issues).toEqual([
+      {
+        level: 'error',
+        path: tag,
+        message: `Тег «${tag}» підключає окремий шаблон. Такі підключення не підтримуються.`,
+        line: 2,
+        col: 3,
+      },
+    ]);
+  });
+
+  it('allows layout none and still checks the body', () => {
+    expect(analyze(`{% layout none %}${USE_ALL}`)).toEqual([]);
+    expect(summary(analyze(`{% layout none %}${USE_ALL}{{ custom.missing }}`))).toEqual([
+      ['error', 'custom.missing'],
+    ]);
+  });
+
   it('reports an undeclared custom or vehicle path as an error with its position', () => {
     const issues = analyze(`${USE_ALL}\n{{ custom.act_date }} {{ vehicle.year }}`);
     expect(summary(issues)).toEqual([

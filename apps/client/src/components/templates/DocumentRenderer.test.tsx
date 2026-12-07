@@ -135,6 +135,40 @@ describe('DocumentRenderer', () => {
     expect(print).toHaveBeenCalledTimes(1);
   });
 
+  it.each(['pending', 'shown'] as const)(
+    'blocks printing when the current render error is %s and recovers with valid content',
+    async (state) => {
+      const ref = createRef<DocumentRendererHandle>();
+      const { rerender } = render(<DocumentRenderer ref={ref} body="<p>старий</p>" context={{}} />);
+      const body = await renderedBody();
+      const print = vi.spyOn(frame().contentWindow!, 'print').mockImplementation(() => {});
+
+      rerender(<DocumentRenderer ref={ref} body="<p>{% if %}</p>" context={{}} />);
+      if (state === 'shown') await screen.findByText('Не вдалося показати документ');
+      act(() => ref.current!.print('Поточний акт'));
+      expect(print).not.toHaveBeenCalled();
+      expect(body).toBeEmptyDOMElement();
+
+      rerender(<DocumentRenderer ref={ref} body="<p>новий</p>" context={{}} />);
+      act(() => ref.current!.print('Поточний акт'));
+      expect(print).toHaveBeenCalledTimes(1);
+      expect(body.innerHTML).toBe('<p>новий</p>');
+    },
+  );
+
+  it('prints the manual preview edits when the render inputs have not changed', async () => {
+    const ref = createRef<DocumentRendererHandle>();
+    render(<DocumentRenderer ref={ref} body="<p>Акт</p>" context={{}} editable />);
+    const body = await renderedBody();
+    const print = vi.spyOn(frame().contentWindow!, 'print').mockImplementation(() => {});
+    body.querySelector('p')!.textContent = 'Виправлений акт';
+
+    act(() => ref.current!.print());
+
+    expect(print).toHaveBeenCalledTimes(1);
+    expect(body.textContent).toBe('Виправлений акт');
+  });
+
   it('names the printed document so a saved PDF gets that file name', async () => {
     const ref = createRef<DocumentRendererHandle>();
     render(<DocumentRenderer ref={ref} body="<p>акт</p>" context={{}} />);

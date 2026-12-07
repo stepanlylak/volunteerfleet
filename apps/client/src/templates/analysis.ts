@@ -1,4 +1,4 @@
-import type { Template, Variable } from 'liquidjs';
+import { IncludeTag, LayoutTag, RenderTag, type Template, type Variable } from 'liquidjs';
 import { liquid, type ParsedTemplate } from './engine';
 import type { SchemaField, SchemaSource, TemplateSchema } from './schema';
 
@@ -64,8 +64,22 @@ function subtreeEnd(node: Template): number {
   );
 }
 
-function collectLoopScopes(nodes: Template[], scopes: LoopScope[]): void {
+function collectBodyDetails(nodes: Template[], scopes: LoopScope[], issues: BodyIssue[]): void {
   for (const node of nodes) {
+    if (
+      node instanceof IncludeTag ||
+      node instanceof RenderTag ||
+      (node instanceof LayoutTag && node.file !== undefined)
+    ) {
+      const [line, col] = node.token.getPosition();
+      issues.push({
+        level: 'error',
+        message: `Тег «${node.name}» підключає окремий шаблон. Такі підключення не підтримуються.`,
+        path: node.name,
+        line,
+        col,
+      });
+    }
     if (isLoopNode(node)) {
       const body = node.templates;
       scopes.push({
@@ -75,7 +89,7 @@ function collectLoopScopes(nodes: Template[], scopes: LoopScope[]): void {
         bodyEnd: body.length > 0 ? Math.max(...body.map(subtreeEnd)) : node.token.end,
       });
     }
-    collectLoopScopes(childrenSync(node), scopes);
+    collectBodyDetails(childrenSync(node), scopes, issues);
   }
 }
 
@@ -308,7 +322,7 @@ export function analyzeTemplateBody(
 ): BodyIssue[] {
   const input = parsed[0]?.token.input ?? '';
   const starts = lineStarts(input);
-  const analysis = liquid.analyzeSync(parsed);
+  const analysis = liquid.analyzeSync(parsed, { partials: false });
 
   const occurrences: Occurrence[] = [];
   for (const variables of Object.values(analysis.variables)) {
@@ -325,9 +339,14 @@ export function analyzeTemplateBody(
   occurrences.sort((a, b) => a.offset - b.offset);
 
   const scopes: LoopScope[] = [];
-  collectLoopScopes(parsed, scopes);
+  const issues: BodyIssue[] = [];
+  collectBodyDetails(parsed, scopes, issues);
 
-  return new BodyAnalyzer(occurrences, scopes, new Set(Object.keys(analysis.globals)), schema).run(
-    knownVehicleKeys,
-  );
+  const fieldIssues = new BodyAnalyzer(
+    occurrences,
+    scopes,
+    new Set(Object.keys(analysis.globals)),
+    schema,
+  ).run(knownVehicleKeys);
+  return [...issues, ...fieldIssues];
 }

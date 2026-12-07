@@ -50,6 +50,14 @@ function isUniqueViolation(error: unknown, constraint: string): boolean {
   return candidate.code === '23505' && candidate.constraint === constraint;
 }
 
+function activeTemplateWhere(id: string, organizationId: string) {
+  return and(
+    eq(documentTemplates.id, id),
+    eq(documentTemplates.organizationId, organizationId),
+    isNull(documentTemplates.deletedAt),
+  );
+}
+
 @Injectable()
 export class DocumentTemplatesService {
   constructor(@Inject(DB) private readonly db: Database) {}
@@ -157,7 +165,14 @@ export class DocumentTemplatesService {
   // Blocked while active documents use any version: they must be moved to another version first.
   async remove(id: string, userId: string, organizationId: string): Promise<void> {
     await this.db.transaction(async (tx) => {
-      await this.findActiveTemplate(tx, id, organizationId);
+      // Serialize the usage check with document writes referencing this template.
+      const [template] = await tx
+        .select({ id: documentTemplates.id })
+        .from(documentTemplates)
+        .where(activeTemplateWhere(id, organizationId))
+        .for('update');
+      if (!template) throw new NotFoundException(`Document template ${id} not found`);
+
       const [usage] = await tx
         .select({ count: sql<number>`count(*)::int` })
         .from(documents)
@@ -300,11 +315,7 @@ export class DocumentTemplatesService {
     organizationId: string,
   ): Promise<WithUsers<TemplateRow>> {
     const template = await db.query.documentTemplates.findFirst({
-      where: and(
-        eq(documentTemplates.id, id),
-        eq(documentTemplates.organizationId, organizationId),
-        isNull(documentTemplates.deletedAt),
-      ),
+      where: activeTemplateWhere(id, organizationId),
       with: { createdByUser: userColumns, updatedByUser: userColumns },
     });
     if (!template) throw new NotFoundException(`Document template ${id} not found`);
