@@ -297,7 +297,7 @@ export function TemplateVersionEditorModal({
               fileName ?? (version ? `${templateName} — версія ${version.version}` : templateName),
             )
           }
-          disabled={!version}
+          disabled={!version || errorCount > 0 || checksPending}
         >
           {!isMobile && 'Друк'}
         </Button>

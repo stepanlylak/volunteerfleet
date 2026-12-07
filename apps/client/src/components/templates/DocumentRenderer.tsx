@@ -67,7 +67,11 @@ export const DocumentRenderer = forwardRef<DocumentRendererHandle, DocumentRende
     const containerRef = useRef<HTMLDivElement>(null);
     const latest = useRef({ body, context });
     const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
-    const rendered = useRef(false);
+    const rendered = useRef<{
+      body: string;
+      context: Record<string, unknown>;
+      doc: Document;
+    } | null>(null);
     const [ready, setReady] = useState(false);
     const [error, setError] = useState<TemplateError | null>(null);
     const [size, setSize] = useState<Size>({ width: DEFAULT_WIDTH, height: 0 });
@@ -98,12 +102,15 @@ export const DocumentRenderer = forwardRef<DocumentRendererHandle, DocumentRende
     const renderNow = useCallback(() => {
       timer.current = null;
       const doc = iframeRef.current?.contentDocument;
-      if (!doc?.body) return;
-      const parsed = parseTemplate(latest.current.body);
-      const result = parsed.ok ? renderTemplate(parsed.value, latest.current.context) : parsed;
+      if (!doc?.body) return false;
+      const input = latest.current;
+      const parsed = parseTemplate(input.body);
+      const result = parsed.ok ? renderTemplate(parsed.value, input.context) : parsed;
       if (!result.ok) {
+        rendered.current = null;
+        doc.body.replaceChildren();
         setError(result.error);
-        return;
+        return false;
       }
       setError(null);
 
@@ -122,8 +129,9 @@ export const DocumentRenderer = forwardRef<DocumentRendererHandle, DocumentRende
       for (const image of doc.images) {
         if (!image.complete) image.addEventListener('load', measure, { once: true });
       }
-      rendered.current = true;
+      rendered.current = { ...input, doc };
       measure();
+      return true;
     }, [measure]);
 
     useEffect(() => {
@@ -171,21 +179,28 @@ export const DocumentRenderer = forwardRef<DocumentRendererHandle, DocumentRende
       ref,
       () => ({
         print(title) {
-          if (timer.current) {
-            clearTimeout(timer.current);
-            renderNow();
-          }
           const frame = iframeRef.current;
+          const doc = frame?.contentDocument;
           const printWindow = frame?.contentWindow;
-          if (!printWindow) return;
+          if (!ready || !doc || !printWindow) return;
+          const previous = rendered.current;
+          const input = latest.current;
+          if (
+            previous?.doc !== doc ||
+            previous.body !== input.body ||
+            previous.context !== input.context
+          ) {
+            if (timer.current !== null) clearTimeout(timer.current);
+            if (!renderNow()) return;
+          }
           const printTitle = title ? toPrintTitle(title) : '';
-          if (!printTitle || !frame.contentDocument) {
+          if (!printTitle) {
             printWindow.print();
             return;
           }
           // Browsers name the PDF after the document title; Chrome takes it from the top page even
           // when an iframe is printed, so both titles are set and the page title is restored after.
-          frame.contentDocument.title = printTitle;
+          doc.title = printTitle;
           const pageTitle = document.title;
           document.title = printTitle;
           try {
@@ -195,7 +210,7 @@ export const DocumentRenderer = forwardRef<DocumentRendererHandle, DocumentRende
           }
         },
       }),
-      [renderNow],
+      [ready, renderNow],
     );
 
     const scale = containerWidth > 0 ? Math.min(1, containerWidth / size.width) : 1;

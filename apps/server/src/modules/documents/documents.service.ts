@@ -62,6 +62,7 @@ export const ALLOWED_MIME_TYPES = [
 
 const DOCUMENT_SORT_WHITELIST = ['name', 'kind', 'createdAt', 'updatedAt'] as const;
 type DocumentSortField = (typeof DOCUMENT_SORT_WHITELIST)[number];
+type Tx = Parameters<Parameters<Database['transaction']>[0]>[0];
 
 interface SortItem {
   field: DocumentSortField;
@@ -380,24 +381,24 @@ export class DocumentsService {
     if (input.groupId) {
       await this.assertGroupInOrg(input.groupId, organizationId);
     }
-    await this.findActiveTemplateVersion(input.templateVersionId, organizationId);
+    const [row] = await this.db.transaction(async (tx) => {
+      await this.lockActiveTemplateVersion(tx, input.templateVersionId, organizationId);
+      return tx
+        .insert(documents)
+        .values({
+          organizationId,
+          name: input.name,
+          kind: 'template',
+          templateVersionId: input.templateVersionId,
+          fieldValues: input.fieldValues,
+          vehicleId: input.vehicleId ?? null,
+          groupId: input.groupId ?? null,
+          createdBy: userId,
+          updatedBy: userId,
+        })
+        .returning({ id: documents.id });
+    });
 
-    const inserted = await this.db
-      .insert(documents)
-      .values({
-        organizationId,
-        name: input.name,
-        kind: 'template',
-        templateVersionId: input.templateVersionId,
-        fieldValues: input.fieldValues,
-        vehicleId: input.vehicleId ?? null,
-        groupId: input.groupId ?? null,
-        createdBy: userId,
-        updatedBy: userId,
-      })
-      .returning({ id: documents.id });
-
-    const row = inserted[0];
     if (!row) throw new Error('Insert returned no rows');
     return this.findById(row.id, organizationId);
   }
@@ -409,47 +410,56 @@ export class DocumentsService {
     user: JwtPayload,
     organizationId: string,
   ): Promise<DocumentResponse> {
-    const existing = await this.db.query.documents.findFirst({
-      where: and(
-        eq(documents.id, id),
-        eq(documents.organizationId, organizationId),
-        isNull(documents.deletedAt),
-      ),
-      with: { templateVersion: { columns: { templateId: true } } },
-    });
-    if (!existing) throw new NotFoundException(`Document ${id} not found`);
-    this.assertOwner(existing.createdBy, user);
-    if (existing.kind !== 'template') {
-      throw new ConflictException({
-        code: 'NOT_A_TEMPLATE_DOCUMENT',
-        message: 'Only template documents can be updated here',
+    const activeDocument = and(
+      eq(documents.id, id),
+      eq(documents.organizationId, organizationId),
+      isNull(documents.deletedAt),
+    );
+    await this.db.transaction(async (tx) => {
+      const existing = await tx.query.documents.findFirst({
+        where: activeDocument,
+        with: { templateVersion: { columns: { templateId: true } } },
       });
-    }
-
-    const updateValues: Partial<typeof documents.$inferInsert> = {
-      updatedBy: user.sub,
-      updatedAt: new Date(),
-    };
-    if (input.name !== undefined) updateValues.name = input.name;
-    if (input.fieldValues !== undefined) updateValues.fieldValues = input.fieldValues;
-    if (
-      input.templateVersionId !== undefined &&
-      input.templateVersionId !== existing.templateVersionId
-    ) {
-      const version = await this.findActiveTemplateVersion(input.templateVersionId, organizationId);
-      if (version.templateId !== existing.templateVersion?.templateId) {
-        throw new BadRequestException({
-          code: 'TEMPLATE_VERSION_FROM_ANOTHER_TEMPLATE',
-          message: 'The new version must belong to the same template',
+      if (!existing) throw new NotFoundException(`Document ${id} not found`);
+      this.assertOwner(existing.createdBy, user);
+      if (existing.kind !== 'template') {
+        throw new ConflictException({
+          code: 'NOT_A_TEMPLATE_DOCUMENT',
+          message: 'Only template documents can be updated here',
         });
       }
-      updateValues.templateVersionId = input.templateVersionId;
-    }
 
-    await this.db
-      .update(documents)
-      .set(updateValues)
-      .where(and(eq(documents.id, id), eq(documents.organizationId, organizationId)));
+      const updateValues: Partial<typeof documents.$inferInsert> = {
+        updatedBy: user.sub,
+        updatedAt: new Date(),
+      };
+      if (input.name !== undefined) updateValues.name = input.name;
+      if (input.fieldValues !== undefined) updateValues.fieldValues = input.fieldValues;
+      if (
+        input.templateVersionId !== undefined &&
+        input.templateVersionId !== existing.templateVersionId
+      ) {
+        const templateId = await this.lockActiveTemplateVersion(
+          tx,
+          input.templateVersionId,
+          organizationId,
+        );
+        if (templateId !== existing.templateVersion?.templateId) {
+          throw new BadRequestException({
+            code: 'TEMPLATE_VERSION_FROM_ANOTHER_TEMPLATE',
+            message: 'The new version must belong to the same template',
+          });
+        }
+        updateValues.templateVersionId = input.templateVersionId;
+      }
+
+      const [updated] = await tx
+        .update(documents)
+        .set(updateValues)
+        .where(activeDocument)
+        .returning({ id: documents.id });
+      if (!updated) throw new NotFoundException(`Document ${id} not found`);
+    });
     return this.findById(id, organizationId);
   }
 
@@ -732,13 +742,14 @@ export class DocumentsService {
     ))`;
   }
 
-  // A version is usable for new or re-versioned documents only while its template is not deleted.
-  private async findActiveTemplateVersion(
+  // Hold the template row until the document is written so removal cannot miss its reference.
+  private async lockActiveTemplateVersion(
+    tx: Tx,
     versionId: string,
     organizationId: string,
-  ): Promise<{ id: string; templateId: string }> {
-    const [version] = await this.db
-      .select({ id: documentTemplateVersions.id, templateId: documentTemplateVersions.templateId })
+  ): Promise<string> {
+    const [version] = await tx
+      .select({ templateId: documentTemplateVersions.templateId })
       .from(documentTemplateVersions)
       .innerJoin(documentTemplates, eq(documentTemplates.id, documentTemplateVersions.templateId))
       .where(
@@ -747,11 +758,12 @@ export class DocumentsService {
           eq(documentTemplates.organizationId, organizationId),
           isNull(documentTemplates.deletedAt),
         ),
-      );
+      )
+      .for('key share', { of: documentTemplates });
     if (!version) {
       throw new NotFoundException(`Document template version ${versionId} not found`);
     }
-    return version;
+    return version.templateId;
   }
 
   private async assertGroupInOrg(groupId: string, organizationId: string): Promise<void> {
@@ -827,10 +839,7 @@ export class DocumentsService {
     };
   }
 
-  private async cleanupEmptyGroup(
-    tx: Parameters<Parameters<Database['transaction']>[0]>[0],
-    groupId: string,
-  ): Promise<void> {
+  private async cleanupEmptyGroup(tx: Tx, groupId: string): Promise<void> {
     const remaining = await tx
       .select({ count: sql<number>`count(*)::int` })
       .from(documents)

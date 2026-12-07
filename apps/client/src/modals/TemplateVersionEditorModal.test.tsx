@@ -150,9 +150,11 @@ describe('TemplateVersionEditorModal', () => {
     expect(await screen.findByText(/Рядок 1: custom\.x не оголошено в схемі/)).toBeInTheDocument();
     expect(button(/Зберегти/)).toBeDisabled();
     expect(button(/Нова версія/)).toBeDisabled();
+    expect(button(/Друк/)).toBeDisabled();
 
     fireEvent.change(textarea(), { target: { value: `${BODY}<p>ok</p>` } });
     await waitFor(() => expect(button(/Зберегти/)).toBeEnabled());
+    expect(button(/Друк/)).toBeEnabled();
   });
 
   it('saves without confirmation when the version has no documents', async () => {
